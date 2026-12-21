@@ -1,3 +1,4 @@
+import { linienBereit, zeichneGetoent } from './linien';
 import type { Detail, Motiv } from './types';
 
 /** Konturbreite im Motiv-Raster (bei 1000 Einheiten Breite). */
@@ -31,6 +32,10 @@ export function motivSvg(m: Motiv, opts: { fill?: string; kontur?: string; width
 
 /** Zeichnet feste Details mit Path2D (für Vorschaubild und Export). */
 export function drawDetails(ctx: CanvasRenderingContext2D, m: Motiv, k: number, only?: Detail[]) {
+  if (m.linien) {
+    zeichneGetoent(ctx, linienBereit(m).detail, KONTUR_FARBE, m.w * k, m.h * k);
+    return;
+  }
   ctx.save();
   ctx.scale(k, k);
   ctx.lineCap = 'round';
@@ -67,6 +72,10 @@ export function drawKonturen(ctx: CanvasRenderingContext2D, m: Motiv, k: number,
  * k = Zielpixel je Motiv-Einheit.
  */
 export function drawVisibleKonturen(ctx: CanvasRenderingContext2D, m: Motiv, k: number, color = KONTUR_FARBE, width = KONTUR_BREITE) {
+  if (m.linien) {
+    zeichneGetoent(ctx, linienBereit(m).kontur, color, m.w * k, m.h * k);
+    return;
+  }
   const w = Math.ceil(ctx.canvas.width);
   const h = Math.ceil(ctx.canvas.height);
   const tmp = document.createElement('canvas');

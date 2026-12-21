@@ -1,0 +1,350 @@
+"""Bereitet eine Strichzeichnung (Ausmalbild) als Linienbild-Motiv vor.
+
+Aufruf: python3 scripts/linienbild.py <id> <eingabe.png> <ausgabe-ordner> [--transparent]
+
+Erzeugt im Ausgabeordner (alles in doppelter Motiv-Auflösung):
+  kontur.png  – Linien zum Nachzeichnen (schwarz, Deckkraft = Linie)
+  detail.png  – kleine Linien, immer vorgedruckt (Augen, Wimpern, Mund …)
+  flaeche.png – Umriss der Figur (weiß, außen durchsichtig)
+  vorschau.png – kleines Vorschaubild für die Auswahl
+  striche.json – Mittellinien der Konturen in Motiv-Einheiten
+"""
+import json, sys, os
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+DETAIL_UNTER = 70     # kürzere Linien (Motiv-Einheiten) werden vorgedruckte Details
+RAND = 36             # Rand um den Inhalt (Motiv-Einheiten)
+
+
+def lade(pfad, transparent):
+    im = Image.open(pfad)
+    if transparent:
+        a = np.asarray(im.convert('RGBA')).astype(np.float32) / 255
+        lum = a[..., :3].mean(-1)
+        alpha = a[..., 3]
+        tinte = np.clip(alpha * (1 - lum), 0, 1)
+        return tinte, None
+    # Weißer Hintergrund: auf doppelte Größe, Kanten weich aber knackig
+    g = im.convert('L')
+    g = g.resize((g.width * 2, g.height * 2), Image.LANCZOS)
+    lum = np.asarray(g).astype(np.float32)
+    tinte = np.clip((150 - lum) / 70 + 0.5, 0, 1)
+    return tinte, None
+
+
+def zhang_suen(b):
+    b = b.copy().astype(np.uint8)
+    while True:
+        changed = False
+        for step in (0, 1):
+            p = np.pad(b, 1)
+            P2 = p[:-2, 1:-1]; P3 = p[:-2, 2:]; P4 = p[1:-1, 2:]; P5 = p[2:, 2:]
+            P6 = p[2:, 1:-1]; P7 = p[2:, :-2]; P8 = p[1:-1, :-2]; P9 = p[:-2, :-2]
+            nb = [P2, P3, P4, P5, P6, P7, P8, P9]
+            B = sum(n.astype(np.int32) for n in nb)
+            A = sum(((nb[i] == 0) & (nb[(i + 1) % 8] == 1)).astype(np.int32) for i in range(8))
+            if step == 0:
+                c = (P2 * P4 * P6 == 0) & (P4 * P6 * P8 == 0)
+            else:
+                c = (P2 * P4 * P8 == 0) & (P2 * P6 * P8 == 0)
+            weg = (b == 1) & (B >= 2) & (B <= 6) & (A == 1) & c
+            if weg.any():
+                b[weg] = 0
+                changed = True
+        if not changed:
+            return b.astype(bool)
+
+
+NB = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)]
+
+
+def kanten(skel):
+    H, W = skel.shape
+    deg = ndimage.convolve(skel.astype(np.int32), np.ones((3, 3), np.int32), mode='constant') - 1
+    deg[~skel] = 0
+    knoten = skel & (deg != 2)
+    lab, n = ndimage.label(knoten, structure=np.ones((3, 3)))
+    besucht = np.zeros_like(skel)
+    edges = []  # (knotenA, knotenB, punkte)
+
+    def nachbarn(y, x):
+        for dy, dx in NB:
+            yy, xx = y + dy, x + dx
+            if 0 <= yy < H and 0 <= xx < W and skel[yy, xx]:
+                yield yy, xx
+
+    ys, xs = np.nonzero(knoten)
+    for y, x in zip(ys, xs):
+        for ny, nx in nachbarn(y, x):
+            if knoten[ny, nx] or besucht[ny, nx]:
+                continue
+            pfad = [(y, x), (ny, nx)]
+            besucht[ny, nx] = True
+            prev = (y, x)
+            cur = (ny, nx)
+            ende = None
+            while True:
+                nxt = None
+                for q in nachbarn(*cur):
+                    if q == prev:
+                        continue
+                    if knoten[q] and lab[q] != lab[y, x] or (knoten[q] and len(pfad) > 2):
+                        ende = q
+                        break
+                    if not knoten[q] and not besucht[q]:
+                        nxt = q
+                if ende is not None:
+                    pfad.append(ende)
+                    break
+                if nxt is None:
+                    break
+                besucht[nxt] = True
+                pfad.append(nxt)
+                prev, cur = cur, nxt
+            a = lab[y, x]
+            b = lab[ende] if ende is not None else -1
+            edges.append([a, b, pfad])
+    # reine Schleifen ohne Knoten
+    rest = skel & ~knoten & ~besucht
+    for y, x in zip(*np.nonzero(rest)):
+        if besucht[y, x]:
+            continue
+        pfad = [(y, x)]
+        besucht[y, x] = True
+        cur = (y, x)
+        while True:
+            nxt = None
+            for q in nachbarn(*cur):
+                if not besucht[q] and not knoten[q]:
+                    nxt = q
+                    break
+            if nxt is None:
+                break
+            besucht[nxt] = True
+            pfad.append(nxt)
+            cur = nxt
+        pfad.append(pfad[0])
+        edges.append([-2, -2, pfad])
+    return edges, lab, deg
+
+
+def richtung(pfad, vom_anfang, n=14):
+    p = pfad if vom_anfang else pfad[::-1]
+    a = np.array(p[0], float)
+    b = np.array(p[min(n, len(p) - 1)], float)
+    d = b - a
+    return d / (np.linalg.norm(d) + 1e-9)
+
+
+def verketten(edges):
+    # Kanten-Enden an jedem Knoten nach guter Fortsetzung paaren
+    enden = {}
+    for i, (a, b, p) in enumerate(edges):
+        if a >= 1:
+            enden.setdefault(a, []).append((i, 0))
+        if b >= 1:
+            enden.setdefault(b, []).append((i, 1))
+    paar = {}
+    for k, lst in enden.items():
+        kand = []
+        for x in range(len(lst)):
+            for y in range(x + 1, len(lst)):
+                (i, si), (j, sj) = lst[x], lst[y]
+                if i == j:
+                    continue
+                d1 = richtung(edges[i][2], si == 0)
+                d2 = richtung(edges[j][2], sj == 0)
+                kand.append((float(d1 @ d2), lst[x], lst[y]))
+        kand.sort()
+        frei = set(lst)
+        for dot, e1, e2 in kand:
+            if dot > -0.5:
+                break
+            if e1 in frei and e2 in frei:
+                paar[e1] = e2
+                paar[e2] = e1
+                frei -= {e1, e2}
+    genutzt = set()
+    ketten = []
+
+    def lauf(i, s):
+        # Kante i ab Ende s durchlaufen, dann über Paarungen weiter
+        pts = []
+        while i not in genutzt:
+            genutzt.add(i)
+            p = edges[i][2] if s == 0 else edges[i][2][::-1]
+            pts.extend(p if not pts else p[1:])
+            weiter = paar.get((i, 1 - s))
+            if weiter is None:
+                break
+            i, s = weiter
+        return pts
+
+    for i in range(len(edges)):
+        if i in genutzt:
+            continue
+        # Anfang suchen: ein Ende ohne Partner
+        start = None
+        for s in (0, 1):
+            if (i, s) not in paar:
+                start = (i, s)
+        if start is None:
+            continue
+        # rückwärts bis zum freien Ende gehen
+        ketten.append(lauf(*start))
+    for i in range(len(edges)):
+        if i not in genutzt:
+            ketten.append(lauf(i, 0) + [])
+    return ketten
+
+
+def glaetten(pts, w=3):
+    a = np.array(pts, float)
+    if len(a) < 2 * w + 2:
+        return a
+    geschlossen = np.allclose(a[0], a[-1])
+    k = np.ones(2 * w + 1) / (2 * w + 1)
+    if geschlossen:
+        b = np.concatenate([a[-w - 1:-1], a, a[1:w + 1]])
+        out = np.stack([np.convolve(b[:, i], k, 'valid') for i in range(2)], 1)
+        out[-1] = out[0]
+        return out
+    out = np.stack([np.convolve(np.pad(a[:, i], w, mode='edge'), k, 'valid') for i in range(2)], 1)
+    out[0], out[-1] = a[0], a[-1]
+    return out
+
+
+def rdp(a, eps):
+    if len(a) < 3:
+        return a
+    s, e = a[0], a[-1]
+    d = e - s
+    n = np.hypot(*d)
+    if n < 1e-9:
+        dist = np.hypot(*(a - s).T)
+    else:
+        dist = np.abs(d[0] * (a[:, 1] - s[1]) - d[1] * (a[:, 0] - s[0])) / n
+    i = int(np.argmax(dist))
+    if dist[i] > eps:
+        return np.concatenate([rdp(a[:i + 1], eps)[:-1], rdp(a[i:], eps)])
+    return np.array([s, e])
+
+
+def laenge(a):
+    return float(np.hypot(*np.diff(a, axis=0).T).sum())
+
+
+def main():
+    mid, src, out = sys.argv[1], sys.argv[2], sys.argv[3]
+    transparent = '--transparent' in sys.argv
+    os.makedirs(out, exist_ok=True)
+    tinte, _ = lade(src, transparent)
+    ink = tinte > 0.5
+    H, W = ink.shape
+    # Außen = vom Rand erreichbar ohne Linie
+    lab, n = ndimage.label(~ink)
+    rand = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    aussen = np.isin(lab, list(rand))
+    innen = ~aussen
+    # Zuschnitt
+    ys, xs = np.nonzero(innen)
+    r = RAND * 2
+    y0, y1 = max(0, ys.min() - r), min(H, ys.max() + r + 1)
+    x0, x1 = max(0, xs.min() - r), min(W, xs.max() + r + 1)
+    # gerade Maße (Motiv-Einheiten = halbe Pixel)
+    y1 -= (y1 - y0) % 2
+    x1 -= (x1 - x0) % 2
+    tinte, ink, innen = tinte[y0:y1, x0:x1], ink[y0:y1, x0:x1], innen[y0:y1, x0:x1]
+    H, W = ink.shape
+
+    # Dicke schwarze Flächen (Pupillen) sind vorgedruckt
+    yy, xx = np.mgrid[-28:29, -28:29]
+    scheibe = xx * xx + yy * yy <= 28 * 28
+    dick = ndimage.binary_dilation(ndimage.binary_opening(ink, structure=scheibe), iterations=3)
+
+    dick_nah = ndimage.binary_dilation(dick, iterations=10)
+    skel = zhang_suen(ink)
+    edges, klab, deg = kanten(skel)
+    # Sporne entfernen (kurze Äste mit freiem Ende)
+    def ist_ende(k):
+        return k >= 1 and np.any((klab == k) & (deg == 1))
+    endknoten = {k for k in set(e[0] for e in edges) | set(e[1] for e in edges) if k >= 1 and ist_ende(k)}
+    edges = [e for e in edges if not (len(e[2]) < 24 and (e[0] in endknoten or e[1] in endknoten or e[1] == -1) and not (e[0] == -2))]
+    ketten = verketten(edges)
+    # Kettenenden: frei (Linienende) oder an einer Verzweigung?
+    frei = np.zeros_like(skel)
+    frei[(deg <= 1) & skel] = True
+
+    striche, details = [], []
+    behalten = np.zeros((H, W), np.int32)  # Kettennummer+1 je Skelettpixel
+    klasse = {}
+    for idx, k in enumerate(ketten):
+        if len(k) < 2:
+            continue
+        a = np.array(k, float)
+        lg = laenge(a) / 2
+        nr = idx + 1
+        for (y, x) in k:
+            behalten[y, x] = nr
+        g = rdp(glaetten(a), 0.7)
+        pts = (g[:, ::-1] / 2).round(1)  # (x, y) in Motiv-Einheiten
+        im_dicken = np.mean([dick[y, x] for (y, x) in k]) > 0.4
+        # frei stehend (beide Enden frei oder geschlossen) oder am Auge (Wimpern)
+        allein = (frei[k[0]] and frei[k[-1]]) or np.allclose(a[0], a[-1])
+        am_auge = bool(dick_nah[k[0]] or dick_nah[k[-1]])
+        if lg < 16 and not im_dicken:
+            klasse[nr] = 'stummel'  # winziger Rest: gehört zur Linie, wird nicht eigens nachgezeichnet
+        elif im_dicken or (lg < DETAIL_UNTER and (allein or am_auge)):
+            klasse[nr] = 'detail'
+        else:
+            klasse[nr] = 'kontur'
+            striche.append(pts.flatten().tolist())
+    # Jeder Linienpixel gehört zur nächsten Kette
+    _, (iy, ix) = ndimage.distance_transform_edt(behalten == 0, return_indices=True)
+    naechste = behalten[iy, ix]
+    ist_detail = np.isin(naechste, [k for k, v in klasse.items() if v == 'detail']) | dick
+
+    def png(alpha, farbe, name):
+        a = (np.clip(alpha, 0, 1) * 255).round().astype(np.uint8)
+        rgba = np.zeros((H, W, 4), np.uint8)
+        rgba[..., :3] = farbe
+        rgba[..., 3] = a
+        Image.fromarray(rgba).save(os.path.join(out, name), optimize=True)
+
+    kontur_alpha = np.where(ist_detail, 0, tinte)
+    detail_alpha = np.where(ist_detail, tinte, 0)
+    png(kontur_alpha, (0, 0, 0), 'kontur.png')
+    png(detail_alpha, (0, 0, 0), 'detail.png')
+    flaeche = np.maximum(innen.astype(np.float32), tinte)
+    flaeche = ndimage.binary_fill_holes(flaeche > 0.5).astype(np.float32) * np.maximum(flaeche, 1.0)
+    flaeche = np.maximum(flaeche.clip(0, 1) * (innen | (tinte > 0.02)), tinte)
+    png(flaeche, (255, 255, 255), 'flaeche.png')
+    # Vorschau: weiß gefüllt mit schwarzen Linien
+    v = np.zeros((H, W, 4), np.float32)
+    v[..., :3] = 255 * (1 - tinte[..., None])
+    v[..., 3] = flaeche * 255
+    vim = Image.fromarray(v.round().astype(np.uint8))
+    vim.thumbnail((520, 520), Image.LANCZOS)
+    vim.save(os.path.join(out, 'vorschau.png'), optimize=True)
+    json.dump({'id': mid, 'w': W // 2, 'h': H // 2, 'striche': striche}, open(os.path.join(out, 'striche.json'), 'w'), separators=(',', ':'))
+    # Prüfbild
+    dbg = np.full((H, W, 3), 255, np.uint8)
+    dbg[ink & ~ist_detail] = (205, 205, 215)
+    dbg[ink & ist_detail] = (40, 40, 40)
+    im = Image.fromarray(dbg)
+    from PIL import ImageDraw
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(3)
+    for s in striche:
+        p = np.array(s).reshape(-1, 2) * 2
+        col = tuple(int(c) for c in rng.integers(30, 230, 3))
+        d.line([tuple(q) for q in p], fill=col, width=5)
+    im.thumbnail((1100, 1100))
+    im.save(os.path.join(out, '_pruefung.png'))
+    print(mid, 'Motiv', W // 2, 'x', H // 2, 'Konturen', len(striche), 'Details', sum(1 for v in klasse.values() if v == 'detail'),
+          'Punkte', sum(len(s) // 2 for s in striche))
+
+
+main()

@@ -3,6 +3,7 @@
 import { freeCanvas, makeCanvas, type RegionMask } from '../paint/engine';
 import { reihenfolge } from '../domain/tracing';
 import { GUIDE_FARBE, KONTUR_BREITE, KONTUR_FARBE, drawDetails } from './render';
+import { linienBereit, zeichneGetoent, type LinienBilder } from './linien';
 import type { Motiv } from './types';
 
 export interface KonturSamples {
@@ -32,6 +33,8 @@ export class MotifRuntime {
   private regionMap!: Uint8Array;
   private bboxes!: { x0: number; y0: number; x1: number; y1: number }[];
   private masks = new Map<number, RegionMask>();
+  /** Bei Linienbildern: die geladenen Linien. */
+  private linien: LinienBilder | null = null;
 
   constructor(motiv: Motiv, w: number, h: number) {
     this.motiv = motiv;
@@ -39,6 +42,15 @@ export class MotifRuntime {
     this.h = h;
     this.k = w / motiv.w;
     this.paths = motiv.formen.map((f) => new Path2D(f.d));
+    if (motiv.linien) {
+      this.linien = linienBereit(motiv);
+      const { map, bboxes } = this.buildLinienRegions();
+      this.regionMap = map;
+      this.bboxes = bboxes;
+      this.konturen = this.sampleStriche(motiv.linien.striche);
+      this.order = reihenfolge(this.konturen.map((c) => ({ id: c.id, laenge: c.laenge })));
+      return;
+    }
     const svg = document.createElementNS(SVGNS, 'svg');
     svg.setAttribute('width', '0');
     svg.setAttribute('height', '0');
@@ -111,6 +123,136 @@ export class MotifRuntime {
     return { map, bboxes };
   }
 
+  /**
+   * Flächen eines Linienbilds: zusammenhängende Stellen zwischen den Linien. Die Linien selbst
+   * werden der nächsten Fläche zugeschlagen, damit Farbe bis zur Mitte der Linie reicht.
+   */
+  private buildLinienRegions() {
+    const { w, h } = this;
+    const l = this.linien!;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(l.kontur, 0, 0, w, h);
+    ctx.drawImage(l.detail, 0, 0, w, h);
+    const tinte = ctx.getImageData(0, 0, w, h).data;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(l.flaeche, 0, 0, w, h);
+    const innen = ctx.getImageData(0, 0, w, h).data;
+    freeCanvas(c);
+
+    const FREI = 255;
+    const map = new Uint8Array(w * h).fill(FREI);
+    const n = w * h;
+    // Außen = Hintergrund (0)
+    for (let i = 0; i < n; i++) if (innen[i * 4 + 3] < 128) map[i] = 0;
+    // Flächen zwischen den Linien finden
+    const label = new Int32Array(n).fill(-1);
+    const queue = new Int32Array(n);
+    const comps: { size: number; px: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      if (map[i] !== FREI || tinte[i * 4 + 3] >= 128 || label[i] >= 0) continue;
+      const id = comps.length;
+      let head = 0, tail = 0;
+      queue[tail++] = i;
+      label[i] = id;
+      while (head < tail) {
+        const p = queue[head++];
+        const x = p % w;
+        const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w];
+        for (const q of nb) {
+          if (q < 0 || q >= n || label[q] >= 0 || map[q] !== FREI || tinte[q * 4 + 3] >= 128) continue;
+          label[q] = id;
+          queue[tail++] = q;
+        }
+      }
+      comps.push({ size: tail, px: i });
+    }
+    // Große Flächen bekommen eine Nummer (max. 254), winzige werden wie Linie behandelt
+    const minSize = Math.max(24, (w * h) / 40000);
+    const groesse = comps.map((cp, id) => ({ id, size: cp.size })).filter((cp) => cp.size >= minSize);
+    groesse.sort((a, b) => b.size - a.size);
+    const nummer = new Int16Array(comps.length).fill(-1);
+    groesse.slice(0, 254).forEach((cp, i) => (nummer[cp.id] = i + 1));
+    let tail = 0;
+    for (let i = 0; i < n; i++) {
+      if (map[i] === 0) {
+        queue[tail++] = i;
+        continue;
+      }
+      const lb = label[i];
+      if (lb >= 0 && nummer[lb] > 0) {
+        map[i] = nummer[lb];
+        queue[tail++] = i;
+      }
+    }
+    // Linien und Winzlinge der nächsten Fläche zuschlagen (Ausbreitung in Ringen)
+    let head = 0;
+    while (head < tail) {
+      const p = queue[head++];
+      const x = p % w;
+      const v = map[p];
+      const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p - w, p + w];
+      for (const q of nb) {
+        if (q < 0 || q >= n || map[q] !== FREI) continue;
+        map[q] = v;
+        queue[tail++] = q;
+      }
+    }
+    const count = Math.min(254, groesse.length) + 1;
+    const bboxes = Array.from({ length: count }, () => ({ x0: w, y0: h, x1: -1, y1: -1 }));
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        const b = bboxes[map[i]];
+        if (!b) continue;
+        if (x < b.x0) b.x0 = x;
+        if (x > b.x1) b.x1 = x;
+        if (y < b.y0) b.y0 = y;
+        if (y > b.y1) b.y1 = y;
+      }
+    }
+    for (const b of bboxes) if (b.x1 < 0) Object.assign(b, { x0: 0, y0: 0, x1: 0, y1: 0 });
+    return { map, bboxes };
+  }
+
+  /** Konturen eines Linienbilds: die Mittellinien, gleichmäßig abgetastet. */
+  private sampleStriche(striche: number[][]): KonturSamples[] {
+    const step = 2.5;
+    return striche.map((s, si) => {
+      const pts: [number, number][] = [];
+      for (let i = 0; i + 1 < s.length; i += 2) pts.push([s[i] * this.k, s[i + 1] * this.k]);
+      const closed = pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1;
+      const xs: number[] = [];
+      const ys: number[] = [];
+      let rest = 0;
+      let laenge = 0;
+      xs.push(pts[0][0]);
+      ys.push(pts[0][1]);
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1];
+        const [bx, by] = pts[i];
+        const seg = Math.hypot(bx - ax, by - ay);
+        laenge += seg;
+        let t = step - rest;
+        while (t <= seg) {
+          xs.push(ax + ((bx - ax) * t) / seg);
+          ys.push(ay + ((by - ay) * t) / seg);
+          t += step;
+        }
+        rest = seg - (t - step);
+      }
+      if (!closed) {
+        const [lx, ly] = pts[pts.length - 1];
+        xs.push(lx);
+        ys.push(ly);
+      } else if (xs.length > 2 && Math.hypot(xs[0] - xs[xs.length - 1], ys[0] - ys[ys.length - 1]) < step / 2) {
+        xs.pop();
+        ys.pop();
+      }
+      const visible = new Uint8Array(xs.length).fill(1);
+      return { id: `s${si}`, xs: Float32Array.from(xs), ys: Float32Array.from(ys), visible, visibleCount: xs.length, closed, laenge };
+    });
+  }
+
   /** Fläche unter einem Blattpunkt (0 = Hintergrund). */
   regionAt(x: number, y: number): number {
     const xi = Math.min(this.w - 1, Math.max(0, Math.round(x)));
@@ -133,6 +275,16 @@ export class MotifRuntime {
     const mh = bb.y1 - bb.y0 + 1;
     const canvas = makeCanvas(mw, mh);
     const ctx = canvas.getContext('2d')!;
+    if (this.linien) {
+      // Linienbild: Maske aus der Flächenkarte (die Kanten liegen unter den Linien)
+      const img = ctx.createImageData(mw, mh);
+      for (let y = 0; y < mh; y++) {
+        const row = (bb.y0 + y) * this.w + bb.x0;
+        for (let x = 0; x < mw; x++) if (this.regionMap[row + x] === region) img.data[(y * mw + x) * 4 + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      return this.cacheMask(region, { x: bb.x0, y: bb.y0, w: mw, h: mh, canvas });
+    }
     // Weiche Kanten: eigene Form füllen, spätere Formen wieder herausnehmen
     ctx.setTransform(this.k, 0, 0, this.k, -bb.x0, -bb.y0);
     ctx.fillStyle = '#000';
@@ -148,7 +300,10 @@ export class MotifRuntime {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
-    const m: RegionMask = { x: bb.x0, y: bb.y0, w: mw, h: mh, canvas };
+    return this.cacheMask(region, { x: bb.x0, y: bb.y0, w: mw, h: mh, canvas });
+  }
+
+  private cacheMask(region: number, m: RegionMask): RegionMask {
     if (this.masks.size > 12) {
       const first = this.masks.keys().next().value!;
       const old = this.masks.get(first)!;
@@ -293,6 +448,10 @@ export class MotifRuntime {
 
   /** Zeichnet die sichtbaren Konturen in einen Canvas (k = Zielpixel je Blattpixel). */
   drawKonturen(ctx: CanvasRenderingContext2D, k: number, color = KONTUR_FARBE, width = KONTUR_BREITE) {
+    if (this.linien) {
+      zeichneGetoent(ctx, this.linien.kontur, color, this.w * k, this.h * k);
+      return;
+    }
     // Erst auf eigener Fläche, damit spätere Formen frühere Konturen verdecken
     const w = Math.ceil(this.w * k);
     const h = Math.ceil(this.h * k);
@@ -316,8 +475,13 @@ export class MotifRuntime {
   /** Feste Details (Augen, Mund …) als Canvas. */
   detailCanvas(): HTMLCanvasElement {
     const c = makeCanvas(this.w, this.h);
-    drawDetails(c.getContext('2d')!, this.motiv, this.k);
+    this.drawFesteDetails(c.getContext('2d')!, 1);
     return c;
+  }
+
+  private drawFesteDetails(ctx: CanvasRenderingContext2D, k: number) {
+    if (this.linien) zeichneGetoent(ctx, this.linien.detail, KONTUR_FARBE, this.w * k, this.h * k);
+    else drawDetails(ctx, this.motiv, this.k * k);
   }
 
   /** Überlage für Vorschaubilder und Export. */
@@ -334,7 +498,7 @@ export class MotifRuntime {
         ctx.globalCompositeOperation = 'source-over';
         freeCanvas(tmp);
       }
-      drawDetails(ctx, this.motiv, this.k * k);
+      this.drawFesteDetails(ctx, k);
     };
   }
 

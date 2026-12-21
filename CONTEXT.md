@@ -16,6 +16,10 @@ _Avoid_: Kategorie, Malwelt, Thema
 Eine fest mitgelieferte, unveränderliche Vorlage mit Konturen und Flächen (z. B. „Schaf“).
 _Avoid_: Vorlage, Ausmalbild, Ausmalmotiv
 
+**Linienbild**:
+Ein Motiv, das aus einer fertigen Strichzeichnung entsteht statt aus gezeichneten Formen. Die Flächen ergeben sich aus den Linien; Augen und Wimpern sind vorgedruckt, alle anderen Linien sind Konturen.
+_Avoid_: Bildmotiv, Foto-Motiv
+
 **Bild**:
 Ein einzelnes Werk des Kindes, das auf keinem oder genau einem Motiv beruht.
 _Avoid_: Ausmalbild, Zeichnung, Kunstwerk

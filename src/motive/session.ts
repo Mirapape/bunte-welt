@@ -226,9 +226,11 @@ export class MotifSession {
     this.dashPath?.setAttribute('d', '');
     const pen = (TRACE_TOOLS.includes(tool) ? tool : 'filzstift') as PenTool;
     const ids = zuErgaenzen(this.rt.order, this.abdeckung());
+    // Insgesamt höchstens etwa 3 Sekunden, auch bei vielen Konturen
+    const frames = Math.max(4, Math.min(36, Math.round(180 / Math.max(1, ids.length))));
     for (const id of ids) {
       const c = this.rt.kontur(id)!;
-      await this.drawAnimated(c, pen, farbe);
+      await this.drawAnimated(c, pen, farbe, frames);
     }
     this.state = { ...this.state, mode: 'ausmalen', konturStil: 'nachgezeichnet', aktuelle: null };
     this.syncCoverage();
@@ -238,7 +240,7 @@ export class MotifSession {
     this.onState?.();
   }
 
-  private drawAnimated(c: KonturSamples, pen: PenTool, farbe: Farbe): Promise<void> {
+  private drawAnimated(c: KonturSamples, pen: PenTool, farbe: Farbe, frames = 36): Promise<void> {
     return new Promise((resolve) => {
       const n = c.xs.length;
       // Startpunkt: erste sichtbare Stelle
@@ -246,7 +248,7 @@ export class MotifSession {
       while (start < n && !c.visible[start]) start++;
       if (start >= n) return resolve();
       const total = c.closed ? n + 1 : n;
-      const perFrame = Math.max(6, Math.ceil(total / 36)); // etwa 0,6 s pro Kontur
+      const perFrame = Math.max(6, Math.ceil(total / frames)); // bei 36 Bildern etwa 0,6 s pro Kontur
       let s = 0;
       let pen2 = false;
       this.engine.begin(c.xs[start], c.ys[start], pen, farbe, { target: 'trace', widthCss: TRACE_WIDTH_CSS[pen] });

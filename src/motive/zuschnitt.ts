@@ -108,6 +108,7 @@ export function umrandung(d: string) {
 
 /** Schneidet ein Motiv auf seinen Inhalt zu (mit etwas Rand). */
 export function zuschneiden(m: Motiv): Motiv {
+  if (m.linien) return m; // Linienbilder sind schon zugeschnitten
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of [...m.formen.map((f) => f.d), ...m.details.map((d) => d.d)]) {
     const b = umrandung(p);

@@ -12,6 +12,7 @@ export const THEMENWELT_STIL: Record<ThemenweltId, { klasse: string; titel: stri
 
 const svgCache = new Map<string, string>();
 export function motivBild(m: Motiv): string {
+  if (m.linien) return m.linien.vorschau;
   let url = svgCache.get(m.id);
   if (!url) {
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(motivSvg(m, { width: 14 }))}`;

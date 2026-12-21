@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { canModify, createPicture, type PictureMeta } from '../domain/picture';
 import { motivById, motivFuer } from '../motive';
+import { ladeLinien } from '../motive/linien';
 import { MotifRuntime } from '../motive/runtime';
 import { MotifSession, TRACE_TOOLS } from '../motive/session';
 import { DEFAULT_FARBE, type Farbe } from '../paint/colors';
@@ -196,11 +197,12 @@ export function Studio(props: {
         meta = createPicture({ width: s.w, height: s.h, scale: s.scale });
         engine = new PaintEngine(s.w, s.h, s.scale);
       }
+      const motiv = motivFuer(meta);
+      await ladeLinien(motiv);
       if (cancelled) {
         engine.dispose();
         return;
       }
-      const motiv = motivFuer(meta);
       if (motiv && meta.motifState) {
         const rt = new MotifRuntime(motiv, engine.w, engine.h);
         const state = { ...meta.motifState };

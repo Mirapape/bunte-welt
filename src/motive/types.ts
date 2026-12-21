@@ -60,6 +60,26 @@ export interface Motiv {
   teile: Record<string, TeilBewegung>;
   /** Die Augen blinzeln ab und zu. */
   blinzeln?: boolean;
+  /** Motiv aus einer Strichzeichnung (dann sind formen und details leer). */
+  linien?: Linien;
+}
+
+/**
+ * Linienbild: ein Motiv aus einer fertigen Strichzeichnung statt aus Formen.
+ * Die Flächen ergeben sich aus den Linien; die Konturen zum Nachzeichnen sind deren Mittellinien.
+ * Bilder in doppelter Motiv-Auflösung (siehe scripts/linienbild.py).
+ */
+export interface Linien {
+  /** Linien zum Nachzeichnen (schwarz, Deckkraft = Linie). */
+  kontur: string;
+  /** Vorgedruckte Linien (Augen, Wimpern, Mund). */
+  detail: string;
+  /** Umriss der Figur (deckend innen, außen durchsichtig). */
+  flaeche: string;
+  /** Kleines Vorschaubild. */
+  vorschau: string;
+  /** Mittellinien der Konturen, je Kontur x0,y0,x1,y1 … in Motiv-Einheiten. */
+  striche: number[][];
 }
 
 export interface Themenwelt {

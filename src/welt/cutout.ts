@@ -3,6 +3,7 @@
 
 import type { PictureMeta } from '../domain/picture';
 import { motivFuer } from '../motive';
+import { ladeLinien, linienBereit } from '../motive/linien';
 import { drawDetails, drawVisibleKonturen, KONTUR_BREITE } from '../motive/render';
 import type { Detail, Motiv, TeilBewegung } from '../motive/types';
 import type { PictureLayers } from '../store/db';
@@ -75,8 +76,12 @@ async function compose(meta: PictureMeta, layers: PictureLayers | undefined, mot
     const t = tmp.getContext('2d')!;
     t.drawImage(p, 0, 0, W, H);
     t.globalCompositeOperation = 'destination-in';
-    t.setTransform(W / motiv.w, 0, 0, W / motiv.w, 0, 0);
-    for (const f of motiv.formen) t.fill(new Path2D(f.d), f.evenodd ? 'evenodd' : 'nonzero');
+    if (motiv.linien) {
+      t.drawImage(linienBereit(motiv).flaeche, 0, 0, W, H);
+    } else {
+      t.setTransform(W / motiv.w, 0, 0, W / motiv.w, 0, 0);
+      for (const f of motiv.formen) t.fill(new Path2D(f.d), f.evenodd ? 'evenodd' : 'nonzero');
+    }
     ctx.drawImage(tmp, 0, 0);
     tmp.width = tmp.height = 0;
   } else if (p) ctx.drawImage(p, 0, 0, W, H);
@@ -110,6 +115,7 @@ export function freeFigur(f: Figur) {
 
 export async function figurFor(meta: PictureMeta, layers: PictureLayers | undefined, maxSide = MAX_SIDE): Promise<Figur> {
   const motiv = motivFuer(meta) ?? null;
+  await ladeLinien(motiv);
   const ganz = (await compose(meta, layers, motiv, true, maxSide)).c;
   if (!motiv) {
     return {
@@ -136,6 +142,7 @@ export async function figurFor(meta: PictureMeta, layers: PictureLayers | undefi
   }
 
   const { c: src, W, H, k } = await compose(meta, layers, motiv, false, maxSide);
+  if (motiv.linien) return linienFigur(meta, motiv, src, k, ganz);
   const paths = motiv.formen.map((f) => new Path2D(f.d));
   const rule = (i: number) => (motiv.formen[i].evenodd ? 'evenodd' : 'nonzero') as CanvasFillRule;
   // Kontur-Rand der Maske: so breit wie der breiteste Nachzeichen-Strich
@@ -311,4 +318,45 @@ export async function figurFor(meta: PictureMeta, layers: PictureLayers | undefi
     void W;
     void H;
   }
+}
+
+/** Linienbild: eine einzige Ebene entlang des Umrisses, mit weißem Aufkleber-Rand. */
+function linienFigur(meta: PictureMeta, motiv: Motiv, src: HTMLCanvasElement, k: number, ganz: HTMLCanvasElement): Figur {
+  const W = src.width;
+  const H = src.height;
+  const c = canvas(W, H);
+  const ctx = c.getContext('2d')!;
+  const flaeche = linienBereit(motiv).flaeche;
+  // Rand: Umriss ringsum versetzt zeichnen
+  const r = Math.max(3, KONTUR_BREITE * 0.6 * k);
+  for (let a = 0; a < 16; a++) {
+    const w = (a / 16) * Math.PI * 2;
+    ctx.drawImage(flaeche, Math.cos(w) * r, Math.sin(w) * r, W, H);
+  }
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  // Bild innerhalb des Umrisses
+  const innen = canvas(W, H);
+  const ictx = innen.getContext('2d')!;
+  ictx.drawImage(flaeche, 0, 0, W, H);
+  ictx.globalCompositeOperation = 'source-in';
+  ictx.drawImage(src, 0, 0);
+  ctx.drawImage(innen, 0, 0);
+  innen.width = innen.height = 0;
+  drawDetails(ctx, motiv, k);
+  src.width = src.height = 0;
+  const funkeln: [number, number][] = [];
+  for (const [fx, fy] of meta.sparkles) {
+    const a = ctx.getImageData(Math.floor(fx * (W - 1)), Math.floor(fy * (H - 1)), 1, 1).data[3];
+    if (a > 200) funkeln.push([fx * 100, fy * 100]);
+  }
+  return {
+    ratio: W / H,
+    karte: false,
+    ganz,
+    motiv,
+    ebenen: [{ canvas: c, x: 0, y: 0, w: 100, h: 100, bewegung: null, px: 50, py: 50, delay: 0, augen: [], funkeln }],
+  };
 }

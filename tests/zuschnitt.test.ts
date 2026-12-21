@@ -19,7 +19,7 @@ describe('Motive zuschneiden', () => {
 
   it('alle Motive werden kleiner oder bleiben gleich und haben Inhalt', () => {
     for (const t of THEMENWELTEN)
-      for (const m of t.motive) {
+      for (const m of t.motive.filter((m) => !m.linien)) {
         expect(m.w).toBeLessThanOrEqual(1000);
         expect(m.h).toBeLessThanOrEqual(1000);
         expect(m.w).toBeGreaterThan(300);
