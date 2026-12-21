@@ -165,8 +165,19 @@ export class MotifSession {
     if (!s) return;
     const window = Math.ceil((reach * 1.5) / 2.5);
     const { i, d } = this.rt.nearestIndex(s.c, x, y, s.idx, window);
-    if (i < 0 || d > reach * 1.6 || i === s.idx) return;
     const bits = this.cov.get(s.c.id)!;
+    if (i < 0 || d > reach * 1.6) {
+      // Weit weg vom bisherigen Stück: auf ein anderes Stück derselben Kontur springen
+      // (z. B. an einer Verzweigung der Haare weitermalen)
+      const g = this.rt.nearestIndex(s.c, x, y, null, 0);
+      if (g.i < 0 || g.d > reach || !s.c.visible[g.i]) return;
+      this.engine.jump(s.c.xs[g.i], s.c.ys[g.i]);
+      s.idx = g.i;
+      s.pen = true;
+      bits[g.i] = 1;
+      return;
+    }
+    if (i === s.idx) return;
     for (const j of this.rt.pathBetween(s.c, s.idx, i)) {
       if (!s.c.visible[j]) {
         s.pen = false;

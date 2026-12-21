@@ -78,8 +78,11 @@ export interface Linien {
   flaeche: string;
   /** Kleines Vorschaubild. */
   vorschau: string;
-  /** Mittellinien der Konturen, je Kontur x0,y0,x1,y1 … in Motiv-Einheiten. */
-  striche: number[][];
+  /**
+   * Konturen (z. B. „haare“), je Kontur eine oder mehrere Mittellinien
+   * als x0,y0,x1,y1 … in Motiv-Einheiten.
+   */
+  konturen: { id: string; teile: number[][] }[];
 }
 
 export interface Themenwelt {

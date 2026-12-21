@@ -2,12 +2,16 @@
 
 Aufruf: python3 scripts/linienbild.py <id> <eingabe.png> <ausgabe-ordner> [--transparent]
 
+Liegt im Ausgabeordner eine gruppen.json, werden die Linien zu Körperteilen zusammengefasst:
+[{"name": "haare", "bereiche": [[x0, y0, x1, y1], …]}, …] in Motiv-Einheiten. Jede Linie kommt in die
+erste Gruppe, in deren Bereichen der größte Teil der Linie liegt; sonst in die nächstgelegene.
+
 Erzeugt im Ausgabeordner (alles in doppelter Motiv-Auflösung):
   kontur.png  – Linien zum Nachzeichnen (schwarz, Deckkraft = Linie)
   detail.png  – kleine Linien, immer vorgedruckt (Augen, Wimpern, Mund …)
   flaeche.png – Umriss der Figur (weiß, außen durchsichtig)
   vorschau.png – kleines Vorschaubild für die Auswahl
-  striche.json – Mittellinien der Konturen in Motiv-Einheiten
+  striche.json – Konturen (je Kontur eine oder mehrere Mittellinien) in Motiv-Einheiten
 """
 import json, sys, os
 import numpy as np
@@ -288,8 +292,6 @@ def main():
         nr = idx + 1
         for (y, x) in k:
             behalten[y, x] = nr
-        g = rdp(glaetten(a), 0.7)
-        pts = (g[:, ::-1] / 2).round(1)  # (x, y) in Motiv-Einheiten
         im_dicken = np.mean([dick[y, x] for (y, x) in k]) > 0.4
         # frei stehend (beide Enden frei oder geschlossen) oder am Auge (Wimpern)
         allein = (frei[k[0]] and frei[k[-1]]) or np.allclose(a[0], a[-1])
@@ -300,7 +302,7 @@ def main():
             klasse[nr] = 'detail'
         else:
             klasse[nr] = 'kontur'
-            striche.append(pts.flatten().tolist())
+            striche.append(k)
     # Jeder Linienpixel gehört zur nächsten Kette
     _, (iy, ix) = ndimage.distance_transform_edt(behalten == 0, return_indices=True)
     naechste = behalten[iy, ix]
@@ -328,7 +330,61 @@ def main():
     vim = Image.fromarray(v.round().astype(np.uint8))
     vim.thumbnail((520, 520), Image.LANCZOS)
     vim.save(os.path.join(out, 'vorschau.png'), optimize=True)
-    json.dump({'id': mid, 'w': W // 2, 'h': H // 2, 'striche': striche}, open(os.path.join(out, 'striche.json'), 'w'), separators=(',', ':'))
+    def linie(pix):
+        g = rdp(glaetten(np.array(pix, float)), 0.7)
+        return (g[:, ::-1] / 2).round(1).flatten().tolist()  # x, y in Motiv-Einheiten
+
+    # Zu Konturen zusammenfassen
+    gpfad = os.path.join(out, 'gruppen.json')
+    if os.path.exists(gpfad):
+        gruppen = json.load(open(gpfad))
+        teile = {g['name']: [] for g in gruppen}  # gleicher Name mehrfach = eine Gruppe
+
+        def anteil(pts, boxen):
+            p = np.array(pts).reshape(-1, 2)
+            drin = np.zeros(len(p), bool)
+            for x0_, y0_, x1_, y1_ in boxen:
+                drin |= (p[:, 0] >= x0_) & (p[:, 0] <= x1_) & (p[:, 1] >= y0_) & (p[:, 1] <= y1_)
+            return drin.mean()
+
+        def abstand(pts, boxen):
+            p = np.array(pts).reshape(-1, 2).mean(0)
+            return min(np.hypot(max(b[0] - p[0], 0, p[0] - b[2]), max(b[1] - p[1], 0, p[1] - b[3])) for b in boxen)
+
+        def gruppe(pix):
+            pts = [c for (y, x) in pix for c in (x / 2, y / 2)]
+            ziel = next((g['name'] for g in gruppen if anteil(pts, g['bereiche']) >= 0.55), None)
+            return ziel or min(gruppen, key=lambda g: abstand(pts, g['bereiche']))['name']
+
+        for k in striche:
+            # An Verzweigungen teilen, jedes Stück für sich zuordnen
+            stuecke, cur = [], [k[0]]
+            for q in k[1:]:
+                cur.append(q)
+                if klab[q] > 0 and len(cur) > 1:
+                    stuecke.append(cur)
+                    cur = [q]
+            if len(cur) > 1:
+                stuecke.append(cur)
+            namen = [gruppe(st) for st in stuecke]
+            # Winzige Stücke folgen ihrem Nachbarn
+            for i, st in enumerate(stuecke):
+                if len(st) < 24 and len(stuecke) > 1:
+                    namen[i] = namen[i - 1] if i > 0 else namen[1]
+            lauf, name = list(stuecke[0]), namen[0]
+            for st, n in zip(stuecke[1:], namen[1:]):
+                if n == name:
+                    lauf.extend(st[1:])
+                else:
+                    teile[name].append(linie(lauf))
+                    lauf, name = list(st), n
+            teile[name].append(linie(lauf))
+        konturen = [{'id': n, 'teile': t} for n, t in teile.items() if t]
+    else:
+        konturen = [{'id': f's{i}', 'teile': [linie(k)]} for i, k in enumerate(striche)]
+    for kt in konturen:
+        print(' ', kt['id'], len(kt['teile']), 'Linien')
+    json.dump({'id': mid, 'w': W // 2, 'h': H // 2, 'konturen': konturen}, open(os.path.join(out, 'striche.json'), 'w'), separators=(',', ':'))
     # Prüfbild
     dbg = np.full((H, W, 3), 255, np.uint8)
     dbg[ink & ~ist_detail] = (205, 205, 215)
@@ -337,14 +393,21 @@ def main():
     from PIL import ImageDraw
     d = ImageDraw.Draw(im)
     rng = np.random.default_rng(3)
-    for s in striche:
-        p = np.array(s).reshape(-1, 2) * 2
+    for kt in konturen:
         col = tuple(int(c) for c in rng.integers(30, 230, 3))
-        d.line([tuple(q) for q in p], fill=col, width=5)
+        for s in kt['teile']:
+            p = np.array(s).reshape(-1, 2) * 2
+            d.line([tuple(q) for q in p], fill=col, width=7)
+    for gx in range(0, W, 200):
+        d.line([(gx, 0), (gx, H)], fill=(255, 120, 120), width=1)
+        d.text((gx + 4, 4), str(gx // 2), fill=(200, 0, 0))
+    for gy in range(0, H, 200):
+        d.line([(0, gy), (W, gy)], fill=(255, 120, 120), width=1)
+        d.text((4, gy + 4), str(gy // 2), fill=(200, 0, 0))
     im.thumbnail((1100, 1100))
     im.save(os.path.join(out, '_pruefung.png'))
     print(mid, 'Motiv', W // 2, 'x', H // 2, 'Konturen', len(striche), 'Details', sum(1 for v in klasse.values() if v == 'detail'),
-          'Punkte', sum(len(s) // 2 for s in striche))
+          'Punkte', sum(len(t) // 2 for kt in konturen for t in kt['teile']))
 
 
 main()

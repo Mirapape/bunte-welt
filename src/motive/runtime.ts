@@ -47,7 +47,7 @@ export class MotifRuntime {
       const { map, bboxes } = this.buildLinienRegions();
       this.regionMap = map;
       this.bboxes = bboxes;
-      this.konturen = this.sampleStriche(motiv.linien.striche);
+      this.konturen = motiv.linien.konturen.map((k) => this.sampleKontur(k.id, k.teile));
       this.order = reihenfolge(this.konturen.map((c) => ({ id: c.id, laenge: c.laenge })));
       return;
     }
@@ -214,43 +214,71 @@ export class MotifRuntime {
     return { map, bboxes };
   }
 
-  /** Konturen eines Linienbilds: die Mittellinien, gleichmäßig abgetastet. */
-  private sampleStriche(striche: number[][]): KonturSamples[] {
-    const step = 2.5;
-    return striche.map((s, si) => {
-      const pts: [number, number][] = [];
-      for (let i = 0; i + 1 < s.length; i += 2) pts.push([s[i] * this.k, s[i + 1] * this.k]);
-      const closed = pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1;
-      const xs: number[] = [];
-      const ys: number[] = [];
-      let rest = 0;
-      let laenge = 0;
-      xs.push(pts[0][0]);
-      ys.push(pts[0][1]);
-      for (let i = 1; i < pts.length; i++) {
-        const [ax, ay] = pts[i - 1];
-        const [bx, by] = pts[i];
-        const seg = Math.hypot(bx - ax, by - ay);
-        laenge += seg;
-        let t = step - rest;
-        while (t <= seg) {
-          xs.push(ax + ((bx - ax) * t) / seg);
-          ys.push(ay + ((by - ay) * t) / seg);
-          t += step;
-        }
-        rest = seg - (t - step);
+  /**
+   * Kontur eines Linienbilds: ihre Mittellinien gleichmäßig abgetastet und hintereinandergehängt.
+   * Zwischen zwei Linien liegt ein unsichtbarer Punkt, damit nichts quer verbunden wird.
+   */
+  private sampleKontur(id: string, teile: number[][]): KonturSamples {
+    const linien = teile.map((s) => this.sampleLinie(s));
+    if (linien.length === 1) return { ...linien[0], id };
+    const xs: number[] = [];
+    const ys: number[] = [];
+    const vis: number[] = [];
+    let laenge = 0;
+    linien.forEach((l, i) => {
+      if (i > 0) {
+        // Trenner an der Stelle des letzten Punkts
+        xs.push(xs[xs.length - 1]);
+        ys.push(ys[ys.length - 1]);
+        vis.push(0);
       }
-      if (!closed) {
-        const [lx, ly] = pts[pts.length - 1];
-        xs.push(lx);
-        ys.push(ly);
-      } else if (xs.length > 2 && Math.hypot(xs[0] - xs[xs.length - 1], ys[0] - ys[ys.length - 1]) < step / 2) {
-        xs.pop();
-        ys.pop();
+      const n = l.xs.length + (l.closed ? 1 : 0); // geschlossene Linien wieder zum Anfang führen
+      for (let j = 0; j < n; j++) {
+        xs.push(l.xs[j % l.xs.length]);
+        ys.push(l.ys[j % l.ys.length]);
+        vis.push(1);
       }
-      const visible = new Uint8Array(xs.length).fill(1);
-      return { id: `s${si}`, xs: Float32Array.from(xs), ys: Float32Array.from(ys), visible, visibleCount: xs.length, closed, laenge };
+      laenge += l.laenge;
     });
+    const visible = Uint8Array.from(vis);
+    return { id, xs: Float32Array.from(xs), ys: Float32Array.from(ys), visible, visibleCount: visible.reduce((a, b) => a + b, 0), closed: false, laenge };
+  }
+
+  /** Eine Mittellinie (Motiv-Einheiten) etwa alle 2,5 Blattpixel abtasten. */
+  private sampleLinie(s: number[]): KonturSamples {
+    const step = 2.5;
+    const pts: [number, number][] = [];
+    for (let i = 0; i + 1 < s.length; i += 2) pts.push([s[i] * this.k, s[i + 1] * this.k]);
+    const closed = pts.length > 2 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1;
+    const xs: number[] = [];
+    const ys: number[] = [];
+    let rest = 0;
+    let laenge = 0;
+    xs.push(pts[0][0]);
+    ys.push(pts[0][1]);
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const seg = Math.hypot(bx - ax, by - ay);
+      laenge += seg;
+      let t = step - rest;
+      while (t <= seg) {
+        xs.push(ax + ((bx - ax) * t) / seg);
+        ys.push(ay + ((by - ay) * t) / seg);
+        t += step;
+      }
+      rest = seg - (t - step);
+    }
+    if (!closed) {
+      const [lx, ly] = pts[pts.length - 1];
+      xs.push(lx);
+      ys.push(ly);
+    } else if (xs.length > 2 && Math.hypot(xs[0] - xs[xs.length - 1], ys[0] - ys[ys.length - 1]) < step / 2) {
+      xs.pop();
+      ys.pop();
+    }
+    const visible = new Uint8Array(xs.length).fill(1);
+    return { id: '', xs: Float32Array.from(xs), ys: Float32Array.from(ys), visible, visibleCount: xs.length, closed, laenge };
   }
 
   /** Fläche unter einem Blattpunkt (0 = Hintergrund). */

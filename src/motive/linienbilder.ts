@@ -13,8 +13,8 @@ import meerVorschau from './linien/meerjungfrau/vorschau.png';
 import meerStriche from './linien/meerjungfrau/striche.json';
 
 function linienMotiv(
-  daten: { id: string; w: number; h: number; striche: number[][] },
-  bilder: Omit<Linien, 'striche'>,
+  daten: { id: string; w: number; h: number; konturen: Linien['konturen'] },
+  bilder: Omit<Linien, 'konturen'>,
   rest: Pick<Motiv, 'themenwelt' | 'erlebniswelt' | 'bewegung'>,
 ): Motiv {
   return {
@@ -24,7 +24,7 @@ function linienMotiv(
     formen: [],
     details: [],
     teile: {},
-    linien: { ...bilder, striche: daten.striche },
+    linien: { ...bilder, konturen: daten.konturen },
     ...rest,
   };
 }
