@@ -27,6 +27,9 @@ export interface TonEinstellungen {
 
 const DEFAULTS: TonEinstellungen = { musik: true, kulisse: true, effekte: true };
 
+/** Ohne Berührung so lange läuft die Musik weiter, dann klingt sie aus. */
+export const RUHE_NACH_MS = 3 * 60 * 1000;
+
 const MIDI = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 /** Kurze, ruhige Spieluhr-Stücke: Akkordfolge (Grundtöne) und Melodie auf einer Tonleiter. */
@@ -76,6 +79,9 @@ class Ton {
   private naechsteNote = 0;
   private kulisseStop: (() => void) | null = null;
   private listeners = new Set<() => void>();
+  /** Länger nichts berührt: Musik und Klangkulisse ausgeblendet, bis zur nächsten Berührung. */
+  private ruhe = false;
+  private ruheTimer: number | undefined;
 
   /** Lädt die gespeicherten Einstellungen. */
   async init() {
@@ -104,6 +110,27 @@ class Ton {
       this.startKulisse();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.beruehrt();
+  }
+
+  /** Jede Berührung weckt den Ton und startet die Wartezeit bis zur Ruhe neu. */
+  private beruehrt() {
+    window.clearTimeout(this.ruheTimer);
+    if (this.ruhe) {
+      this.ruhe = false;
+      this.applyGains();
+    }
+    this.ruheTimer = window.setTimeout(() => this.einschlafen(), RUHE_NACH_MS);
+  }
+
+  /** Musik langsam ausklingen lassen und danach den Ton ganz anhalten (spart Akku). */
+  private einschlafen() {
+    if (!this.ctx) return;
+    this.ruhe = true;
+    this.applyGains(false, 1.2);
+    window.setTimeout(() => {
+      if (this.ruhe) this.pause();
+    }, 6000);
   }
 
   /** App im Hintergrund: Ton anhalten. */
@@ -121,16 +148,16 @@ class Ton {
     return g;
   }
 
-  private applyGains(now = false) {
+  private applyGains(now = false, langsam = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const set = (bus: GainNode, on: boolean) => {
       const level = (bus as GainNode & { level?: GainNode }).level!;
       level.gain.cancelScheduledValues(t);
-      level.gain.setTargetAtTime(on ? 1 : 0, t, now ? 0.001 : 0.15);
+      level.gain.setTargetAtTime(on ? 1 : 0, t, now ? 0.001 : langsam || 0.15);
     };
-    set(this.musikBus, this.einst.musik);
-    set(this.kulisseBus, this.einst.kulisse);
+    set(this.musikBus, this.einst.musik && !this.ruhe);
+    set(this.kulisseBus, this.einst.kulisse && !this.ruhe);
     set(this.effektBus, this.einst.effekte);
     this.master.gain.cancelScheduledValues(t);
     this.master.gain.setTargetAtTime(this.stummState ? 0 : 1, t, now ? 0.001 : 0.12);
@@ -185,7 +212,7 @@ class Ton {
       while (this.naechsteNote < ctx.currentTime + 0.4) {
         const t = this.naechsteNote;
         const i = this.schritt % st.melodie.length;
-        if (this.einst.musik && !this.stummState && ctx.state === 'running') {
+        if (this.einst.musik && !this.stummState && !this.ruhe && ctx.state === 'running') {
           const takt = Math.floor(i / 8) % st.akkorde.length;
           if (i % 8 === 0) this.pad(st.grund - 12 + st.akkorde[takt], t, achtel * 8);
           if (i % 4 === 2) this.spieluhr(MIDI(st.grund - 12 + st.akkorde[takt] + 7), t, 0.08);
