@@ -31,11 +31,21 @@ import dinoDetail from './linien/dino/detail.png';
 import dinoFlaeche from './linien/dino/flaeche.png';
 import dinoVorschau from './linien/dino/vorschau.png';
 import dinoStriche from './linien/dino/striche.json';
+import kroeteKontur from './linien/schildkroete-panzer/kontur.png';
+import kroeteDetail from './linien/schildkroete-panzer/detail.png';
+import kroeteFlaeche from './linien/schildkroete-panzer/flaeche.png';
+import kroeteVorschau from './linien/schildkroete-panzer/vorschau.png';
+import kroeteStriche from './linien/schildkroete-panzer/striche.json';
+import planetKontur from './linien/planet-b/kontur.png';
+import planetDetail from './linien/planet-b/detail.png';
+import planetFlaeche from './linien/planet-b/flaeche.png';
+import planetVorschau from './linien/planet-b/vorschau.png';
+import planetStriche from './linien/planet-b/striche.json';
 
 function linienMotiv(
   daten: { id: string; w: number; h: number; konturen: Linien['konturen'] },
   bilder: Omit<Linien, 'konturen'>,
-  rest: Pick<Motiv, 'themenwelt' | 'erlebniswelt' | 'bewegung'>,
+  rest: Pick<Motiv, 'themenwelt' | 'erlebniswelt' | 'bewegung' | 'nurAusmalen'>,
 ): Motiv {
   return {
     id: daten.id,
@@ -63,6 +73,11 @@ export const LINIENBILDER: Record<ThemenweltId, Motiv[]> = {
       { kontur: meerKontur, detail: meerDetail, flaeche: meerFlaeche, vorschau: meerVorschau },
       { themenwelt: 'unterwasser', erlebniswelt: 'riff', bewegung: 'schwimmen' },
     ),
+    linienMotiv(
+      kroeteStriche,
+      { kontur: kroeteKontur, detail: kroeteDetail, flaeche: kroeteFlaeche, vorschau: kroeteVorschau },
+      { themenwelt: 'unterwasser', erlebniswelt: 'riff', bewegung: 'schwimmen' },
+    ),
   ],
   fantasie: [
     linienMotiv(
@@ -84,6 +99,13 @@ export const LINIENBILDER: Record<ThemenweltId, Motiv[]> = {
       dinoStriche,
       { kontur: dinoKontur, detail: dinoDetail, flaeche: dinoFlaeche, vorschau: dinoVorschau },
       { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'huepfen' },
+    ),
+  ],
+  ausmalbilder: [
+    linienMotiv(
+      planetStriche,
+      { kontur: planetKontur, detail: planetDetail, flaeche: planetFlaeche, vorschau: planetVorschau },
+      { themenwelt: 'ausmalbilder', erlebniswelt: 'bilderrahmen', bewegung: 'stehen', nurAusmalen: true },
     ),
   ],
 };

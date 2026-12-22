@@ -182,6 +182,20 @@ button:disabled {
   height: 82%;
 }
 
+.tw-ausmalbilder {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.5) 0 2px, transparent 3px) 0 0 / 40px 40px,
+    linear-gradient(160deg, #d8f3dc, #95d5b2);
+}
+.big-tile.tw-ausmalbilder {
+  overflow: hidden;
+}
+.big-tile.tw-ausmalbilder .tile-motiv {
+  border-radius: 10px;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+  width: 66%;
+  height: 84%;
+}
+
 /* Geplante Themenwelten: verschlossen */
 .bald-row {
   display: flex;

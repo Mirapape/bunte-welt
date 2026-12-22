@@ -196,7 +196,9 @@ class Ton {
 
   // ───────────── Musik ─────────────
 
-  setStimmung(s: Stimmung) {
+  setStimmung(stimmung: Stimmung | string) {
+    // Themenwelten ohne eigenes Stück (z. B. Ausmalbilder) spielen die allgemeine Musik
+    const s: Stimmung = stimmung in STUECKE ? (stimmung as Stimmung) : 'frei';
     if (s === this.stimmung) return;
     this.stimmung = s;
     this.schritt = 0;

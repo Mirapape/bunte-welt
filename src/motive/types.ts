@@ -1,7 +1,7 @@
 // Ein Motiv besteht aus Formen (Fläche + Kontur), festen Details und gehört zu einer Themenwelt.
 // Siehe CONTEXT.md: Motiv, Kontur, Fläche, Festes Detail, Bewegliches Teil.
 
-export type ThemenweltId = 'weltraum' | 'unterwasser' | 'fantasie';
+export type ThemenweltId = 'weltraum' | 'unterwasser' | 'fantasie' | 'ausmalbilder';
 
 export interface Form {
   /** Eindeutig innerhalb des Motivs. */
@@ -60,6 +60,8 @@ export interface Motiv {
   teile: Record<string, TeilBewegung>;
   /** Die Augen blinzeln ab und zu. */
   blinzeln?: boolean;
+  /** Großes Ausmalbild: kein Nachzeichnen, die Linien sind fest vorgedruckt. */
+  nurAusmalen?: boolean;
   /** Motiv aus einer Strichzeichnung (dann sind formen und details leer). */
   linien?: Linien;
 }

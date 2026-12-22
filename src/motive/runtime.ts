@@ -20,6 +20,9 @@ export interface KonturSamples {
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
+/** Höchstzahl der Flächen eines Linienbilds (16-Bit-Flächenkarte, 0 = Hintergrund, 0xffff = frei). */
+const MAX_FLAECHEN = 65000;
+
 export class MotifRuntime {
   readonly motiv: Motiv;
   readonly w: number;
@@ -30,7 +33,7 @@ export class MotifRuntime {
   readonly order: string[];
   private paths: Path2D[];
   /** Flächen-ID je Blattpixel: 0 = Hintergrund, i+1 = Form i. */
-  private regionMap!: Uint8Array;
+  private regionMap!: Uint8Array | Uint16Array;
   private bboxes!: { x0: number; y0: number; x1: number; y1: number }[];
   private masks = new Map<number, RegionMask>();
   /** Bei Linienbildern: die geladenen Linien. */
@@ -140,8 +143,9 @@ export class MotifRuntime {
     const innen = ctx.getImageData(0, 0, w, h).data;
     freeCanvas(c);
 
-    const FREI = 255;
-    const map = new Uint8Array(w * h).fill(FREI);
+    // 16 Bit: auch große Ausmalbilder mit Hunderten von Flächen
+    const FREI = 0xffff;
+    const map = new Uint16Array(w * h).fill(FREI);
     const n = w * h;
     // Außen = Hintergrund (0)
     for (let i = 0; i < n; i++) if (innen[i * 4 + 3] < 128) map[i] = 0;
@@ -167,12 +171,12 @@ export class MotifRuntime {
       }
       comps.push({ size: tail, px: i });
     }
-    // Große Flächen bekommen eine Nummer (max. 254), winzige werden wie Linie behandelt
+    // Große Flächen bekommen eine Nummer (max. 65 000), winzige werden wie Linie behandelt
     const minSize = Math.max(24, (w * h) / 40000);
     const groesse = comps.map((cp, id) => ({ id, size: cp.size })).filter((cp) => cp.size >= minSize);
     groesse.sort((a, b) => b.size - a.size);
-    const nummer = new Int16Array(comps.length).fill(-1);
-    groesse.slice(0, 254).forEach((cp, i) => (nummer[cp.id] = i + 1));
+    const nummer = new Int32Array(comps.length).fill(-1);
+    groesse.slice(0, MAX_FLAECHEN).forEach((cp, i) => (nummer[cp.id] = i + 1));
     let tail = 0;
     for (let i = 0; i < n; i++) {
       if (map[i] === 0) {
@@ -198,7 +202,7 @@ export class MotifRuntime {
         queue[tail++] = q;
       }
     }
-    const count = Math.min(254, groesse.length) + 1;
+    const count = Math.min(MAX_FLAECHEN, groesse.length) + 1;
     const bboxes = Array.from({ length: count }, () => ({ x0: w, y0: h, x1: -1, y1: -1 }));
     for (let y = 0, i = 0; y < h; y++) {
       for (let x = 0; x < w; x++, i++) {

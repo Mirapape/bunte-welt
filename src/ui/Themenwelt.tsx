@@ -8,6 +8,7 @@ export const THEMENWELT_STIL: Record<ThemenweltId, { klasse: string; titel: stri
   weltraum: { klasse: 'tw-weltraum', titel: 'Weltraum', vorschau: 'rakete' },
   unterwasser: { klasse: 'tw-unterwasser', titel: 'Unterwasserwelt', vorschau: 'fisch' },
   fantasie: { klasse: 'tw-fantasie', titel: 'Fantasiewelt', vorschau: 'einhorn' },
+  ausmalbilder: { klasse: 'tw-ausmalbilder', titel: 'Ausmalbilder', vorschau: 'planet-b' },
 };
 
 const svgCache = new Map<string, string>();
@@ -39,9 +40,11 @@ export function ThemenweltScreen(props: {
       </div>
       <div class="motiv-grid">
         {tw.motive.map((m) => (
-          <button key={m.id} class="motiv-card" onClick={() => {
-              setChosen(m);
+          <button key={m.id} class={`motiv-card ${m.nurAusmalen ? 'hoch' : ''}`} onClick={() => {
               ton.effekt('pling', 0.5);
+              // Ausmalbilder haben nichts zum Nachzeichnen: direkt ausmalen
+              if (m.nurAusmalen) props.onStart(m.id, false);
+              else setChosen(m);
             }} aria-label={m.id}>
             <img src={motivBild(m)} alt="" draggable={false} />
           </button>

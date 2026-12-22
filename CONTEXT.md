@@ -20,6 +20,10 @@ _Avoid_: Vorlage, Ausmalbild, Ausmalmotiv
 Ein Motiv, das aus einer fertigen Strichzeichnung entsteht statt aus gezeichneten Formen. Die Flächen ergeben sich aus den Linien; Augen und Wimpern sind vorgedruckt, alle anderen Linien sind Konturen.
 _Avoid_: Bildmotiv, Foto-Motiv
 
+**Poster**:
+Ein ganzseitiges Linienbild für Erwachsene mit sehr vielen Flächen. Es wird nur ausgemalt, nie nachgezeichnet; alle Linien sind vorgedruckt. Fertige Poster hängen im Bilderrahmen. Auf der Startseite stehen sie unter der Themenwelt „Ausmalbilder“.
+_Avoid_: Ausmalbild, Erwachsenenmotiv
+
 **Bild**:
 Ein einzelnes Werk des Kindes, das auf keinem oder genau einem Motiv beruht.
 _Avoid_: Ausmalbild, Zeichnung, Kunstwerk

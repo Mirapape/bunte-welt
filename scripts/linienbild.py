@@ -1,6 +1,9 @@
 """Bereitet eine Strichzeichnung (Ausmalbild) als Linienbild-Motiv vor.
 
-Aufruf: python3 scripts/linienbild.py <id> <eingabe.png> <ausgabe-ordner> [--transparent]
+Aufruf: python3 scripts/linienbild.py <id> <eingabe.png> <ausgabe-ordner> [--transparent] [--poster]
+
+--poster: großes Ausmalbild (ganze Seite). Alle Linien sind vorgedruckt, nichts zum Nachzeichnen,
+das ganze Blatt ist bemalbar.
 
 Liegt im Ausgabeordner eine gruppen.json, werden die Linien zu Körperteilen zusammengefasst:
 [{"name": "haare", "bereiche": [[x0, y0, x1, y1], …]}, …] in Motiv-Einheiten. Jede Linie kommt in die
@@ -250,6 +253,8 @@ def main():
     transparent = '--transparent' in sys.argv
     os.makedirs(out, exist_ok=True)
     tinte, _ = lade(src, transparent)
+    if '--poster' in sys.argv:
+        return poster(mid, tinte, out)
     ink = tinte > 0.5
     H, W = ink.shape
     # Außen = vom Rand erreichbar ohne Linie
@@ -268,19 +273,24 @@ def main():
     tinte, ink, innen = tinte[y0:y1, x0:x1], ink[y0:y1, x0:x1], innen[y0:y1, x0:x1]
     H, W = ink.shape
 
-    # Dicke schwarze Flächen (Pupillen) sind vorgedruckt
-    yy, xx = np.mgrid[-28:29, -28:29]
-    scheibe = xx * xx + yy * yy <= 28 * 28
+    skel = zhang_suen(ink)
+    # Typische halbe Linienstärke dieses Bilds (Pixel): Maßstab für „dick“
+    halb = float(np.median(ndimage.distance_transform_edt(ink)[skel]))
+
+    # Dicke schwarze Flächen (Pupillen) sind vorgedruckt – „dick“ heißt deutlich dicker als die Linien des Bilds
+    r = max(28, round(2.2 * halb))
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    scheibe = xx * xx + yy * yy <= r * r
     geoeffnet = ndimage.binary_opening(ink, structure=scheibe)
-    # nur große Flächen (Pupillen); dicke Knoten, an denen Linien zusammenlaufen, bleiben Linie
+    # nur große Flächen (Pupillen); dicke Knoten und breite Bänder zwischen Linien bleiben Linie
     lab_d, n_d = ndimage.label(geoeffnet)
     if n_d:
         groesse_d = ndimage.sum(geoeffnet, lab_d, range(1, n_d + 1))
-        geoeffnet = np.isin(lab_d, 1 + np.nonzero(groesse_d >= np.pi * 45 * 45)[0])
-    dick = ndimage.binary_dilation(geoeffnet, iterations=3)
+        geoeffnet = np.isin(lab_d, 1 + np.nonzero(groesse_d >= np.pi * max(45, 4 * halb) ** 2)[0])
+    # Die ganze Pupille zurückholen (auch dünne Stellen am Lichtpunkt): Tinte in Reichweite der gefundenen Fläche
+    dick = (ink & ndimage.binary_dilation(geoeffnet, structure=scheibe)) | ndimage.binary_dilation(geoeffnet, iterations=3)
 
-    dick_nah = ndimage.binary_dilation(dick, iterations=10)
-    skel = zhang_suen(ink)
+    dick_nah = ndimage.binary_dilation(dick, iterations=10 + (r - 28))
     edges, klab, deg = kanten(skel)
     # Sporne entfernen (kurze Äste mit freiem Ende)
     def ist_ende(k):
@@ -306,7 +316,7 @@ def main():
         im_dicken = np.mean([dick[y, x] for (y, x) in k]) > 0.4
         # frei stehend (beide Enden frei oder geschlossen) oder am Auge (Wimpern)
         allein = (frei[k[0]] and frei[k[-1]]) or np.allclose(a[0], a[-1])
-        am_auge = bool(dick_nah[k[0]] or dick_nah[k[-1]])
+        am_auge = any(dick_nah[q] for q in k)
         if lg < 16 and not im_dicken and not allein:
             klasse[nr] = 'stummel'  # winziger Rest: gehört zur Linie, wird nicht eigens nachgezeichnet
         elif im_dicken or (lg < DETAIL_UNTER and (allein or am_auge)):
@@ -437,4 +447,35 @@ def main():
           'Punkte', sum(len(t) // 2 for kt in konturen for t in kt['teile']))
 
 
-main()
+def poster(mid, tinte, out):
+    """Ausmalbild: ganze Seite bemalbar, alle Linien fest vorgedruckt, keine Konturen zum Nachzeichnen."""
+    ink = tinte > 0.5
+    ys, xs = np.nonzero(ink)
+    r = RAND * 2
+    H0, W0 = ink.shape
+    y0, y1 = max(0, ys.min() - r), min(H0, ys.max() + r + 1)
+    x0, x1 = max(0, xs.min() - r), min(W0, xs.max() + r + 1)
+    y1 -= (y1 - y0) % 2
+    x1 -= (x1 - x0) % 2
+    tinte = tinte[y0:y1, x0:x1]
+    H, W = tinte.shape
+
+    def png(alpha, farbe, name):
+        rgba = np.zeros((H, W, 4), np.uint8)
+        rgba[..., :3] = farbe
+        rgba[..., 3] = (np.clip(alpha, 0, 1) * 255).round().astype(np.uint8)
+        Image.fromarray(rgba).save(os.path.join(out, name), optimize=True)
+
+    png(np.zeros((H, W)), (0, 0, 0), 'kontur.png')
+    png(tinte, (0, 0, 0), 'detail.png')
+    png(np.ones((H, W)), (255, 255, 255), 'flaeche.png')
+    v = np.full((H, W), 255, np.float32) * (1 - tinte)
+    vim = Image.fromarray(v.round().astype(np.uint8)).convert('RGB')
+    vim.thumbnail((520, 520), Image.LANCZOS)
+    vim.save(os.path.join(out, 'vorschau.png'), optimize=True)
+    json.dump({'id': mid, 'w': W // 2, 'h': H // 2, 'konturen': []}, open(os.path.join(out, 'striche.json'), 'w'), separators=(',', ':'))
+    print(mid, 'Ausmalbild', W // 2, 'x', H // 2)
+
+
+if __name__ == '__main__':
+    main()

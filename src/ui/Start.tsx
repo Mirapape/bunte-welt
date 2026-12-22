@@ -23,7 +23,7 @@ export function Start(props: {
       </div>
       <div class="start-tiles">
         <div class="tile-row">
-          {THEMENWELTEN.map((t) => {
+          {THEMENWELTEN.filter((t) => t.id !== 'ausmalbilder').map((t) => {
             const stil = THEMENWELT_STIL[t.id];
             return (
               <button key={t.id} class={`big-tile ${stil.klasse}`} onClick={() => props.onThemenwelt(t.id)} aria-label={stil.titel}>
@@ -38,6 +38,9 @@ export function Start(props: {
           </button>
           <button class="big-tile lilac" onClick={props.onGallery} aria-label="Meine Galerie">
             <GalleryArt />
+          </button>
+          <button class="big-tile tw-ausmalbilder" onClick={() => props.onThemenwelt('ausmalbilder')} aria-label="Ausmalbilder">
+            <img class="tile-motiv" src={motivBild(motivById('planet-b')!)} alt="" draggable={false} />
           </button>
         </div>
         <BaldKacheln />

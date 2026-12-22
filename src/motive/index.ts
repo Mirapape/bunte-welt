@@ -6,10 +6,10 @@ import { WELTRAUM } from './weltraum';
 import { LINIENBILDER } from './linienbilder';
 import { zuschneiden } from './zuschnitt';
 
-const ROH: Record<ThemenweltId, Motiv[]> = { weltraum: WELTRAUM, unterwasser: UNTERWASSER, fantasie: FANTASIE };
+const ROH: Record<ThemenweltId, Motiv[]> = { weltraum: WELTRAUM, unterwasser: UNTERWASSER, fantasie: FANTASIE, ausmalbilder: [] };
 
 /** Themenwelten mit zugeschnittenen Motiven (füllen die Malfläche besser). */
-export const THEMENWELTEN: Themenwelt[] = (['weltraum', 'unterwasser', 'fantasie'] as const).map((id) => ({
+export const THEMENWELTEN: Themenwelt[] = (['weltraum', 'unterwasser', 'fantasie', 'ausmalbilder'] as const).map((id) => ({
   id,
   motive: [...LINIENBILDER[id], ...ROH[id].map(zuschneiden)],
 }));
