@@ -159,7 +159,7 @@ button:disabled {
   justify-content: center;
 }
 .big-tile {
-  width: min(27vmin, 30vw, 300px);
+  width: min(27vmin, 21vw, 300px);
   aspect-ratio: 1;
   border-radius: 44px;
   display: grid;
@@ -785,6 +785,11 @@ button:disabled {
   background: radial-gradient(circle at 60% 30%, rgba(255, 255, 255, 0.7) 0 3px, transparent 4px) 0 0 / 64px 64px,
     linear-gradient(160deg, #ffc4e1, #c9a7ff);
 }
+.tw-bauernhof {
+  background: radial-gradient(circle at 40% 60%, rgba(255, 255, 255, 0.5) 0 3px, transparent 4px) 0 0 / 70px 70px,
+    linear-gradient(180deg, #8fd8ff 0 45%, #9be36d 45%, #6cc24a);
+}
+.big-tile.tw-bauernhof,
 .big-tile.tw-weltraum,
 .big-tile.tw-unterwasser,
 .big-tile.tw-fantasie {

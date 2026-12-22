@@ -1,0 +1,12 @@
+[
+  {"name": "gesicht", "bereiche": [[350, 305, 440, 355], [705, 305, 795, 350], [505, 660, 635, 720]]},
+  {"name": "hoerner", "bereiche": [[270, 15, 495, 230], [665, 15, 880, 230]]},
+  {"name": "locke", "bereiche": [[405, 85, 695, 355]]},
+  {"name": "ohren", "bereiche": [[0, 300, 215, 615], [925, 295, 1199, 615]]},
+  {"name": "schnauze", "bereiche": [[415, 550, 725, 800]]},
+  {"name": "bart", "bereiche": [[475, 790, 665, 950]]},
+  {"name": "kopf", "bereiche": [[170, 140, 970, 820]]},
+  {"name": "schwanz", "bereiche": [[780, 795, 930, 975]]},
+  {"name": "beine", "bereiche": [[340, 970, 800, 1312]]},
+  {"name": "koerper", "bereiche": [[150, 780, 950, 1312]]}
+]

@@ -1,0 +1,9 @@
+[
+  {"name": "gesicht", "bereiche": [[250, 280, 370, 330], [90, 560, 190, 620], [60, 480, 110, 520]]},
+  {"name": "ohr", "bereiche": [[530, 280, 830, 610]]},
+  {"name": "locken", "bereiche": [[60, 0, 720, 300]]},
+  {"name": "kopf", "bereiche": [[20, 280, 560, 740]]},
+  {"name": "schwanz", "bereiche": [[1260, 380, 1448, 680]]},
+  {"name": "beine", "bereiche": [[310, 860, 1150, 1086]]},
+  {"name": "koerper", "bereiche": [[230, 200, 1300, 900]]}
+]

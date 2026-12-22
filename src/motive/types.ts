@@ -1,7 +1,7 @@
 // Ein Motiv besteht aus Formen (Fläche + Kontur), festen Details und gehört zu einer Themenwelt.
 // Siehe CONTEXT.md: Motiv, Kontur, Fläche, Festes Detail, Bewegliches Teil.
 
-export type ThemenweltId = 'weltraum' | 'unterwasser' | 'fantasie' | 'ausmalbilder';
+export type ThemenweltId = 'weltraum' | 'unterwasser' | 'fantasie' | 'bauernhof' | 'ausmalbilder';
 
 export interface Form {
   /** Eindeutig innerhalb des Motivs. */

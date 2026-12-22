@@ -26,8 +26,14 @@ export function Start(props: {
           {THEMENWELTEN.filter((t) => t.id !== 'ausmalbilder').map((t) => {
             const stil = THEMENWELT_STIL[t.id];
             return (
-              <button key={t.id} class={`big-tile ${stil.klasse}`} onClick={() => props.onThemenwelt(t.id)} aria-label={stil.titel}>
-                <img class="tile-motiv" src={motivBild(motivById(stil.vorschau)!)} alt="" draggable={false} />
+              <button
+                key={t.id}
+                class={`big-tile ${stil.klasse}`}
+                style={stil.icon ? { background: `url(${stil.icon}) center / cover` } : undefined}
+                onClick={() => props.onThemenwelt(t.id)}
+                aria-label={stil.titel}
+              >
+                {!stil.icon && <img class="tile-motiv" src={motivBild(motivById(stil.vorschau)!)} alt="" draggable={false} />}
               </button>
             );
           })}

@@ -4,10 +4,14 @@ import { motivSvg } from '../motive/render';
 import { ton } from '../sound/audio';
 import { AusmalenIcon, BackIcon, NachzeichnenIcon } from './icons';
 
-export const THEMENWELT_STIL: Record<ThemenweltId, { klasse: string; titel: string; vorschau: string }> = {
+import scheune from '../assets/bauernhof-scheune.webp';
+
+/** vorschau: Motiv für die Startkachel; icon: eigenes Bild statt Motiv. */
+export const THEMENWELT_STIL: Record<ThemenweltId, { klasse: string; titel: string; vorschau: string; icon?: string }> = {
   weltraum: { klasse: 'tw-weltraum', titel: 'Weltraum', vorschau: 'rakete' },
   unterwasser: { klasse: 'tw-unterwasser', titel: 'Unterwasserwelt', vorschau: 'fisch' },
   fantasie: { klasse: 'tw-fantasie', titel: 'Fantasiewelt', vorschau: 'einhorn' },
+  bauernhof: { klasse: 'tw-bauernhof', titel: 'Bauernhof', vorschau: 'kuh', icon: scheune },
   ausmalbilder: { klasse: 'tw-ausmalbilder', titel: 'Ausmalbilder', vorschau: 'planet-b' },
 };
 

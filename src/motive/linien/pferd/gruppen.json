@@ -1,0 +1,10 @@
+[
+  {"name": "gesicht", "bereiche": [[960, 265, 1045, 305], [1240, 545, 1325, 585]]},
+  {"name": "ohren", "bereiche": [[800, 70, 940, 265], [1075, 20, 1200, 165]]},
+  {"name": "maehne", "bereiche": [[955, 100, 1345, 340], [470, 185, 835, 655]]},
+  {"name": "schnauze", "bereiche": [[1135, 395, 1395, 690]]},
+  {"name": "kopf", "bereiche": [[740, 15, 1400, 700]]},
+  {"name": "schweif", "bereiche": [[35, 440, 475, 990]]},
+  {"name": "beine", "bereiche": [[345, 865, 1010, 1086]]},
+  {"name": "koerper", "bereiche": [[300, 500, 1010, 1086]]}
+]

@@ -36,6 +36,41 @@ import kroeteDetail from './linien/schildkroete-panzer/detail.png';
 import kroeteFlaeche from './linien/schildkroete-panzer/flaeche.png';
 import kroeteVorschau from './linien/schildkroete-panzer/vorschau.png';
 import kroeteStriche from './linien/schildkroete-panzer/striche.json';
+import kuhKontur from './linien/kuh/kontur.png';
+import kuhDetail from './linien/kuh/detail.png';
+import kuhFlaeche from './linien/kuh/flaeche.png';
+import kuhVorschau from './linien/kuh/vorschau.png';
+import kuhStriche from './linien/kuh/striche.json';
+import schweinKontur from './linien/schwein/kontur.png';
+import schweinDetail from './linien/schwein/detail.png';
+import schweinFlaeche from './linien/schwein/flaeche.png';
+import schweinVorschau from './linien/schwein/vorschau.png';
+import schweinStriche from './linien/schwein/striche.json';
+import schafKontur from './linien/schaf/kontur.png';
+import schafDetail from './linien/schaf/detail.png';
+import schafFlaeche from './linien/schaf/flaeche.png';
+import schafVorschau from './linien/schaf/vorschau.png';
+import schafStriche from './linien/schaf/striche.json';
+import pferdKontur from './linien/pferd/kontur.png';
+import pferdDetail from './linien/pferd/detail.png';
+import pferdFlaeche from './linien/pferd/flaeche.png';
+import pferdVorschau from './linien/pferd/vorschau.png';
+import pferdStriche from './linien/pferd/striche.json';
+import ziegeKontur from './linien/ziege/kontur.png';
+import ziegeDetail from './linien/ziege/detail.png';
+import ziegeFlaeche from './linien/ziege/flaeche.png';
+import ziegeVorschau from './linien/ziege/vorschau.png';
+import ziegeStriche from './linien/ziege/striche.json';
+import huhnKontur from './linien/huhn/kontur.png';
+import huhnDetail from './linien/huhn/detail.png';
+import huhnFlaeche from './linien/huhn/flaeche.png';
+import huhnVorschau from './linien/huhn/vorschau.png';
+import huhnStriche from './linien/huhn/striche.json';
+import hofhundKontur from './linien/hofhund/kontur.png';
+import hofhundDetail from './linien/hofhund/detail.png';
+import hofhundFlaeche from './linien/hofhund/flaeche.png';
+import hofhundVorschau from './linien/hofhund/vorschau.png';
+import hofhundStriche from './linien/hofhund/striche.json';
 import planetKontur from './linien/planet-b/kontur.png';
 import planetDetail from './linien/planet-b/detail.png';
 import planetFlaeche from './linien/planet-b/flaeche.png';
@@ -99,6 +134,43 @@ export const LINIENBILDER: Record<ThemenweltId, Motiv[]> = {
       dinoStriche,
       { kontur: dinoKontur, detail: dinoDetail, flaeche: dinoFlaeche, vorschau: dinoVorschau },
       { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'huepfen' },
+    ),
+  ],
+  bauernhof: [
+    linienMotiv(
+      kuhStriche,
+      { kontur: kuhKontur, detail: kuhDetail, flaeche: kuhFlaeche, vorschau: kuhVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'schaukeln' },
+    ),
+    linienMotiv(
+      schweinStriche,
+      { kontur: schweinKontur, detail: schweinDetail, flaeche: schweinFlaeche, vorschau: schweinVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      schafStriche,
+      { kontur: schafKontur, detail: schafDetail, flaeche: schafFlaeche, vorschau: schafVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      pferdStriche,
+      { kontur: pferdKontur, detail: pferdDetail, flaeche: pferdFlaeche, vorschau: pferdVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      ziegeStriche,
+      { kontur: ziegeKontur, detail: ziegeDetail, flaeche: ziegeFlaeche, vorschau: ziegeVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      huhnStriche,
+      { kontur: huhnKontur, detail: huhnDetail, flaeche: huhnFlaeche, vorschau: huhnVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      hofhundStriche,
+      { kontur: hofhundKontur, detail: hofhundDetail, flaeche: hofhundFlaeche, vorschau: hofhundVorschau },
+      { themenwelt: 'bauernhof', erlebniswelt: 'blumenwiese', bewegung: 'schaukeln' },
     ),
   ],
   ausmalbilder: [

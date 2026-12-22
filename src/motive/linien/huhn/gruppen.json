@@ -1,0 +1,11 @@
+[
+  {"name": "gesicht", "bereiche": [[340, 275, 430, 320]]},
+  {"name": "kamm", "bereiche": [[210, 70, 340, 215], [340, 15, 520, 150], [585, 60, 665, 260]]},
+  {"name": "schnabel", "bereiche": [[38, 435, 230, 625]]},
+  {"name": "kehllappen", "bereiche": [[140, 605, 295, 770]]},
+  {"name": "kopf", "bereiche": [[130, 190, 680, 710]]},
+  {"name": "fluegel", "bereiche": [[520, 580, 925, 925]]},
+  {"name": "schwanz", "bereiche": [[887, 250, 1302, 640]]},
+  {"name": "beine", "bereiche": [[370, 1010, 860, 1148]]},
+  {"name": "koerper", "bereiche": [[250, 480, 1060, 1148]]}
+]

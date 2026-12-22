@@ -5,7 +5,6 @@ import type { JSX } from 'preact';
 import { ton } from '../sound/audio';
 
 const BALD: { id: string; titel: string; farbe: string; bild: () => JSX.Element }[] = [
-  { id: 'bauernhof', titel: 'Bauernhof', farbe: '#ffe1d1', bild: Scheune },
   { id: 'wilde-tiere', titel: 'Wilde Tiere', farbe: '#ffefc2', bild: Loewe },
   { id: 'insekten', titel: 'Insekten', farbe: '#dff6d8', bild: Marienkaefer },
   { id: 'zirkus', titel: 'Zirkus', farbe: '#ffd9e4', bild: Zelt },
@@ -42,17 +41,6 @@ function Schloss() {
       <rect x="4" y="15" width="24" height="19" rx="5" fill="#f2c94c" stroke="#fff" stroke-width="2.5" />
       <circle cx="16" cy="23" r="2.6" fill="#8a7a5c" />
       <path d="M16 24 V28" stroke="#8a7a5c" stroke-width="2.6" stroke-linecap="round" />
-    </svg>
-  );
-}
-
-function Scheune() {
-  return (
-    <svg viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M6 22 L24 8 L42 22 V42 H6 Z" fill="#e85d5d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" />
-      <rect x="17" y="27" width="14" height="15" fill="#fff" />
-      <path d="M17 27 L31 42 M31 27 L17 42" stroke="#e85d5d" stroke-width="2.5" />
-      <circle cx="24" cy="19" r="3" fill="#fff" />
     </svg>
   );
 }
