@@ -4,10 +4,12 @@ import { motivById } from '../motive';
 import { ton } from '../sound/audio';
 import { getLayers, getMeta, putMeta } from '../store/db';
 import { duplicate, trashPicture } from '../store/pictures';
+import { logFehler } from '../store/log';
+import { exportPng } from '../welt/export';
 import { figurFor, freeFigur, type Figur } from '../welt/cutout';
 import { isWelt, WELT_INFO, WELTEN, WeltKnopfBild, WeltLandschaft, type WeltId } from '../welt/welten';
 import { confetti, crumple, pop } from './anim';
-import { BackIcon, BrushBadge, CopyIcon, GlobusIcon, TrashIcon } from './icons';
+import { BackIcon, BrushBadge, FotoIcon, GlobusIcon, TrashIcon } from './icons';
 import { Lautsprecher } from './Lautsprecher';
 
 /** Baut die Figur (Ebenen mit beweglichen Teilen) als DOM. */
@@ -59,7 +61,9 @@ export function Welt(props: { id: string; celebrate?: boolean; onBack: () => voi
   const figurRef = useRef<HTMLDivElement>(null);
   const holder = useRef<HTMLDivElement>(null);
   const fx = useRef<HTMLDivElement>(null);
-  const copyBtn = useRef<HTMLButtonElement>(null);
+  const fotoBtn = useRef<HTMLButtonElement>(null);
+  /** Fertiges Bild für die Fotos, vorab erzeugt: Safari öffnet das Teilen-Menü nur direkt nach dem Antippen. */
+  const fotoBild = useRef<{ welt: string | undefined; datei: Promise<File> } | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   useEffect(() => {
@@ -150,12 +154,45 @@ export function Welt(props: { id: string; celebrate?: boolean; onBack: () => voi
     } else props.onPaint(meta.id);
   };
 
-  const copy = async () => {
+  const fotoDatei = (m: PictureMeta) => {
+    if (!fotoBild.current || fotoBild.current.welt !== m.welt) {
+      const datum = new Date(m.updatedAt).toISOString().slice(0, 10);
+      const datei = exportPng(m, true).then((blob) => new File([blob], `bild-${datum}.png`, { type: 'image/png' }));
+      datei.catch((e) => logFehler('Foto vorbereiten', e));
+      fotoBild.current = { welt: m.welt, datei };
+    }
+    return fotoBild.current!.datei;
+  };
+
+  // Das Foto vorbereiten, sobald das Bild in seiner Welt steht (und nach jedem Weltwechsel)
+  useEffect(() => {
     if (!meta) return;
-    await duplicate(meta.id);
-    ton.effekt('pling', 0.8);
-    if (copyBtn.current) pop(copyBtn.current);
-    if (figurRef.current) pop(figurRef.current);
+    const t = window.setTimeout(() => void fotoDatei(meta), 800);
+    return () => window.clearTimeout(t);
+  }, [meta]);
+
+  const saveFoto = async () => {
+    if (!meta) return;
+    if (fotoBtn.current) pop(fotoBtn.current);
+    try {
+      const datei = await fotoDatei(meta);
+      if (navigator.canShare?.({ files: [datei] })) {
+        // Im Teilen-Menü: „Bild sichern“ legt es in die Fotos
+        await navigator.share({ files: [datei] });
+      } else {
+        const url = URL.createObjectURL(datei);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = datei.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      }
+      ton.effekt('pling', 0.8);
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return; // Menü geschlossen
+      logFehler('Foto speichern', e);
+      ton.effekt('boing');
+    }
   };
 
   const remove = async () => {
@@ -226,8 +263,8 @@ export function Welt(props: { id: string; celebrate?: boolean; onBack: () => voi
         <button class="round-btn big white" onClick={() => void paintOn()} aria-label="Weitermalen">
           <BrushBadge size={52} />
         </button>
-        <button class="round-btn big white" ref={copyBtn} onClick={() => void copy()} aria-label="Kopieren">
-          <CopyIcon size={52} />
+        <button class="round-btn big white" ref={fotoBtn} onClick={() => void saveFoto()} aria-label="In den Fotos speichern">
+          <FotoIcon size={52} />
         </button>
         <button class="round-btn big white" onClick={() => void remove()} aria-label="Löschen">
           <TrashIcon size={52} />

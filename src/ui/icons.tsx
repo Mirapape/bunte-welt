@@ -68,6 +68,17 @@ export const CopyIcon = ({ size = 40 }: P) => (
   </svg>
 );
 
+/** Bild mit Pfeil nach unten: in den Fotos speichern. */
+export const FotoIcon = ({ size = 40 }: P) => (
+  <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
+    <rect x="5" y="9" width="30" height="26" rx="5" fill="#ffffff" stroke="#4cc9f0" stroke-width="3" />
+    <circle cx="14" cy="17" r="3" fill="#ffd166" />
+    <path d="M8 31 L17 23 L23 28 L27 25 L33 30" fill="none" stroke="#06d6a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <circle cx="35" cy="35" r="10" fill="#4cc9f0" stroke="#fff" stroke-width="2.5" />
+    <path d="M35 29.5 V40 M30.5 36 L35 40.5 L39.5 36" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+);
+
 export const TrashIcon = ({ size = 40 }: P) => (
   <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
     <path d="M11 16 H37 L34 41 a3 3 0 0 1 -3 2.6 H17 a3 3 0 0 1 -3 -2.6 Z" fill="#9aa7b8" />
