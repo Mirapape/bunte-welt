@@ -25,10 +25,15 @@ RAND = 36             # Rand um den Inhalt (Motiv-Einheiten)
 def lade(pfad, transparent):
     im = Image.open(pfad)
     if transparent:
-        a = np.asarray(im.convert('RGBA')).astype(np.float32) / 255
+        im = im.convert('RGBA')
+        if im.height < 2000:  # kleine Vorlage: auf doppelte Größe wie die übrigen Linienbilder
+            im = im.resize((im.width * 2, im.height * 2), Image.LANCZOS)
+        a = np.asarray(im).astype(np.float32) / 255
         lum = a[..., :3].mean(-1)
         alpha = a[..., 3]
-        tinte = np.clip(alpha * (1 - lum), 0, 1)
+        tinte = alpha * (1 - lum)
+        # Kanten so knackig wie bei weißem Hintergrund; Rauschen fast weißer Flächen fällt weg
+        tinte = np.clip((tinte - 0.5) * 3.6 + 0.5, 0, 1)
         return tinte, None
     # Weißer Hintergrund: auf doppelte Größe, Kanten weich aber knackig
     g = im.convert('L')
@@ -266,7 +271,13 @@ def main():
     # Dicke schwarze Flächen (Pupillen) sind vorgedruckt
     yy, xx = np.mgrid[-28:29, -28:29]
     scheibe = xx * xx + yy * yy <= 28 * 28
-    dick = ndimage.binary_dilation(ndimage.binary_opening(ink, structure=scheibe), iterations=3)
+    geoeffnet = ndimage.binary_opening(ink, structure=scheibe)
+    # nur große Flächen (Pupillen); dicke Knoten, an denen Linien zusammenlaufen, bleiben Linie
+    lab_d, n_d = ndimage.label(geoeffnet)
+    if n_d:
+        groesse_d = ndimage.sum(geoeffnet, lab_d, range(1, n_d + 1))
+        geoeffnet = np.isin(lab_d, 1 + np.nonzero(groesse_d >= np.pi * 45 * 45)[0])
+    dick = ndimage.binary_dilation(geoeffnet, iterations=3)
 
     dick_nah = ndimage.binary_dilation(dick, iterations=10)
     skel = zhang_suen(ink)
@@ -296,7 +307,7 @@ def main():
         # frei stehend (beide Enden frei oder geschlossen) oder am Auge (Wimpern)
         allein = (frei[k[0]] and frei[k[-1]]) or np.allclose(a[0], a[-1])
         am_auge = bool(dick_nah[k[0]] or dick_nah[k[-1]])
-        if lg < 16 and not im_dicken:
+        if lg < 16 and not im_dicken and not allein:
             klasse[nr] = 'stummel'  # winziger Rest: gehört zur Linie, wird nicht eigens nachgezeichnet
         elif im_dicken or (lg < DETAIL_UNTER and (allein or am_auge)):
             klasse[nr] = 'detail'
@@ -307,6 +318,12 @@ def main():
     _, (iy, ix) = ndimage.distance_transform_edt(behalten == 0, return_indices=True)
     naechste = behalten[iy, ix]
     ist_detail = np.isin(naechste, [k for k, v in klasse.items() if v == 'detail']) | dick
+    # Tintenflecken ohne eigene Kette (Punkte, Nasenlöcher) sind ebenfalls Details
+    lab_i, n_i = ndimage.label(ink)
+    if n_i:
+        mit_kette = np.zeros(n_i + 1, bool)
+        mit_kette[np.unique(lab_i[behalten > 0])] = True
+        ist_detail |= (lab_i > 0) & ~mit_kette[lab_i]
 
     def png(alpha, farbe, name):
         a = (np.clip(alpha, 0, 1) * 255).round().astype(np.uint8)
@@ -366,11 +383,21 @@ def main():
                     cur = [q]
             if len(cur) > 1:
                 stuecke.append(cur)
+            # Winzige Stücke (viele kleine Verzweigungen) erst zu ausreichend langen Stücken zusammenlegen,
+            # sonst reicht eine Zuordnung von Winzling zu Winzling weiter
+            lang, cur = [], None
+            for st in stuecke:
+                cur = list(st) if cur is None else cur + st[1:]
+                if len(cur) >= 24:
+                    lang.append(cur)
+                    cur = None
+            if cur is not None:
+                if lang:
+                    lang[-1].extend(cur[1:])
+                else:
+                    lang.append(cur)
+            stuecke = lang
             namen = [gruppe(st) for st in stuecke]
-            # Winzige Stücke folgen ihrem Nachbarn
-            for i, st in enumerate(stuecke):
-                if len(st) < 24 and len(stuecke) > 1:
-                    namen[i] = namen[i - 1] if i > 0 else namen[1]
             lauf, name = list(stuecke[0]), namen[0]
             for st, n in zip(stuecke[1:], namen[1:]):
                 if n == name:

@@ -11,6 +11,21 @@ import meerDetail from './linien/meerjungfrau/detail.png';
 import meerFlaeche from './linien/meerjungfrau/flaeche.png';
 import meerVorschau from './linien/meerjungfrau/vorschau.png';
 import meerStriche from './linien/meerjungfrau/striche.json';
+import feeKontur from './linien/fee-dutts/kontur.png';
+import feeDetail from './linien/fee-dutts/detail.png';
+import feeFlaeche from './linien/fee-dutts/flaeche.png';
+import feeVorschau from './linien/fee-dutts/vorschau.png';
+import feeStriche from './linien/fee-dutts/striche.json';
+import prinzKontur from './linien/prinzessin-dutts/kontur.png';
+import prinzDetail from './linien/prinzessin-dutts/detail.png';
+import prinzFlaeche from './linien/prinzessin-dutts/flaeche.png';
+import prinzVorschau from './linien/prinzessin-dutts/vorschau.png';
+import prinzStriche from './linien/prinzessin-dutts/striche.json';
+import einhornKontur from './linien/einhorn-sitzend/kontur.png';
+import einhornDetail from './linien/einhorn-sitzend/detail.png';
+import einhornFlaeche from './linien/einhorn-sitzend/flaeche.png';
+import einhornVorschau from './linien/einhorn-sitzend/vorschau.png';
+import einhornStriche from './linien/einhorn-sitzend/striche.json';
 
 function linienMotiv(
   daten: { id: string; w: number; h: number; konturen: Linien['konturen'] },
@@ -44,5 +59,21 @@ export const LINIENBILDER: Record<ThemenweltId, Motiv[]> = {
       { themenwelt: 'unterwasser', erlebniswelt: 'riff', bewegung: 'schwimmen' },
     ),
   ],
-  fantasie: [],
+  fantasie: [
+    linienMotiv(
+      feeStriche,
+      { kontur: feeKontur, detail: feeDetail, flaeche: feeFlaeche, vorschau: feeVorschau },
+      { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'fliegen' },
+    ),
+    linienMotiv(
+      prinzStriche,
+      { kontur: prinzKontur, detail: prinzDetail, flaeche: prinzFlaeche, vorschau: prinzVorschau },
+      { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      einhornStriche,
+      { kontur: einhornKontur, detail: einhornDetail, flaeche: einhornFlaeche, vorschau: einhornVorschau },
+      { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'huepfen' },
+    ),
+  ],
 };
