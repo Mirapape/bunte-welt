@@ -103,5 +103,5 @@ Erlebniswelten: Sternenhimmel mit Planeten, Riff mit Blasen und Seegras, Zauberw
 
 - Apple-Pencil-Unterstützung (Druckstärke, Handballenerkennung).
 - Mitwachsendes Blatt beim freien Malen (die Speicherung jetzt schon darauf vorbereiten).
-- Weitere Themenwelten (Bauernhof, Wilde Tiere, Insekten, Zirkus, Buchstaben, Zahlen, Dinosaurier …), mehr Muster.
+- Weitere Themenwelten (Bauernhof, Wilde Tiere, Insekten, Zirkus, Buchstaben, Zahlen, Dinosaurier …), mehr Muster. Bis dahin stehen sie als verschlossene Kacheln (Vorhängeschloss) auf der Startseite; Antippen lässt sie nur wackeln.
 - Eigene Papierzeichnungen per Foto in Motive umwandeln.

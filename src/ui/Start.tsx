@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { motivById, THEMENWELTEN, type ThemenweltId } from '../motive';
 import { BlankSheetArt, GalleryArt, GearIcon } from './icons';
+import { BaldKacheln } from './Bald';
 import { Lautsprecher } from './Lautsprecher';
 import { motivBild, THEMENWELT_STIL } from './Themenwelt';
 
@@ -39,6 +40,7 @@ export function Start(props: {
             <GalleryArt />
           </button>
         </div>
+        <BaldKacheln />
       </div>
     </div>
   );

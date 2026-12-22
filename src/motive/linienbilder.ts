@@ -26,6 +26,11 @@ import einhornDetail from './linien/einhorn-sitzend/detail.png';
 import einhornFlaeche from './linien/einhorn-sitzend/flaeche.png';
 import einhornVorschau from './linien/einhorn-sitzend/vorschau.png';
 import einhornStriche from './linien/einhorn-sitzend/striche.json';
+import dinoKontur from './linien/dino/kontur.png';
+import dinoDetail from './linien/dino/detail.png';
+import dinoFlaeche from './linien/dino/flaeche.png';
+import dinoVorschau from './linien/dino/vorschau.png';
+import dinoStriche from './linien/dino/striche.json';
 
 function linienMotiv(
   daten: { id: string; w: number; h: number; konturen: Linien['konturen'] },
@@ -73,6 +78,11 @@ export const LINIENBILDER: Record<ThemenweltId, Motiv[]> = {
     linienMotiv(
       einhornStriche,
       { kontur: einhornKontur, detail: einhornDetail, flaeche: einhornFlaeche, vorschau: einhornVorschau },
+      { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'huepfen' },
+    ),
+    linienMotiv(
+      dinoStriche,
+      { kontur: dinoKontur, detail: dinoDetail, flaeche: dinoFlaeche, vorschau: dinoVorschau },
       { themenwelt: 'fantasie', erlebniswelt: 'zauberwald', bewegung: 'huepfen' },
     ),
   ],
